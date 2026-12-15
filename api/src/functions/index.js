@@ -1822,6 +1822,8 @@ const STAFF_GROUP_IDS = [
     '6e4af16e-cfe1-49a6-968e-05b8cef847d8', // ディライトテクノロジーズ事業部
     '84b52c84-a162-43e0-a4be-30bc13ff36b0'  // 全社連絡用
 ];
+// ポータルに入れるM365グループ（msalauth の ALLOWED_GROUPS.portal と同じ）
+const PORTAL_GROUP_ID = '6e4af16e-cfe1-49a6-968e-05b8cef847d8'; // ディライトテクノロジーズ事業部
 const CHIEF_TENANT_KEY = 'diana';                                // 対象テナント（アンケート側）
 // チーフ用画面には出さないフォーム（コンテスト対象でも、応募一覧（本部用）にだけ出す）
 const CHIEF_HIDDEN_SURVEYS = [
@@ -2358,7 +2360,9 @@ app.http('chiefauth', {
 
             const token = await issueScopedToken({ role: 'staff', userName, userEmail });
             await writeLog('success', { userName, userEmail, role: 'staff' });
-            return { status: 200, headers: SECURITY_HEADERS, jsonBody: { token, role: 'staff', userName } };
+            // portal: ポータルに入れる人か（画面にポータルへ戻るリンクを出すかの判定に使う）
+            const portal = userGroups.includes(PORTAL_GROUP_ID);
+            return { status: 200, headers: SECURITY_HEADERS, jsonBody: { token, role: 'staff', userName, portal } };
 
         } catch (e) {
             return { status: 500, headers: SECURITY_HEADERS, jsonBody: { error: e.message } };

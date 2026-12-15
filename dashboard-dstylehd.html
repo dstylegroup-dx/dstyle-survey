@@ -191,6 +191,16 @@
     .file-modal-status.error { color: #e74c3c; }
     .btn-has-files { position: relative; }
     .file-badge { display: inline-block; background: #27ae60; color: white; border-radius: 8px; font-size: 10px; padding: 1px 5px; margin-left: 4px; vertical-align: middle; font-weight: bold; }
+    /* 画面内のお知らせ（ブラウザの alert の代わり） */
+    .toast-wrap { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 4000; display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; width: max-content; max-width: 92vw; }
+    .toast { pointer-events: auto; min-width: 240px; max-width: min(92vw, 480px); padding: 12px 14px 12px 16px; border-radius: 10px; background: #333; color: #fff; font-size: 14px; line-height: 1.6; box-shadow: 0 6px 20px rgba(0,0,0,.2); display: flex; gap: 12px; align-items: flex-start; white-space: pre-wrap; word-break: break-word; animation: toastIn .2s ease-out; }
+    .toast.success { background: #2e7d32; }
+    .toast.error { background: #c62828; }
+    .toast-close { background: none; border: none; color: inherit; font-size: 16px; line-height: 1; cursor: pointer; margin-left: auto; opacity: .85; padding: 2px; }
+    .toast.closing { animation: toastOut .15s ease-in forwards; }
+    @keyframes toastIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+    @keyframes toastOut { to { opacity: 0; transform: translateY(10px); } }
+    @media (prefers-reduced-motion: reduce) { .toast, .toast.closing { animation: none; } }
   </style>
 <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.38.3/lib/msal-browser.min.js"></script>
   <script>
@@ -269,7 +279,7 @@
     </div>
     <div id="dashContent">
   <div class="topbar">
-    <h1>📋 DstyleHD ダッシュボード</h1>
+    <h1>DstyleHD ダッシュボード</h1>
     <div class="topbar-right">
       <div class="topbar-select-wrap"><select id="surveySelect" onchange="onSurveyChange()">
         <option value="">アンケートを選択...</option>
@@ -283,9 +293,9 @@
       <button class="tab-btn active" onclick="switchTab('responses')">📊 回答データ</button>
       <button class="tab-btn" onclick="switchTab('builder')">⚙️ アンケート設定</button>
       <button class="tab-btn" onclick="switchTab('surveys')">📋 アンケート一覧</button>
-      <button class="tab-btn" onclick="switchTab('email')">📧 お礼メール</button>
+      <button class="tab-btn" onclick="switchTab('email')">💌 お礼メール</button>
       <button class="tab-btn" onclick="switchTab('emaillog')">📨 メール送信ログ</button>
-      <button class="tab-btn" onclick="switchTab('report')">📅 定期レポート</button>
+      <button class="tab-btn" onclick="switchTab('report')">🔁 定期レポート</button>
     </div>
 
     <!-- タブ1: 回答データ -->
@@ -316,7 +326,7 @@
           <button class="btn btn-success" onclick="downloadCSV()">📥 CSVダウンロード</button>
           <span id="selectedCountBadge" style="display:none;font-size:13px;color:#1A6FA8;font-weight:bold"></span>
           <button id="bulkMailBtn" class="btn btn-primary" onclick="openBulkMailModal()">📧 メール送信</button>
-          <button class="btn btn-secondary" onclick="openScheduledMails()">📅 予約したメールを見る</button>
+          <button class="btn btn-secondary" onclick="openScheduledMails()">⏰ 予約したメールを見る</button>
         </div>
         <div class="table-wrap">
           <div class="table-scroll">
@@ -352,7 +362,7 @@
 
           <!-- スコープ切り替え -->
           <div class="design-scope-tabs">
-            <button class="scope-btn active" id="scopeBtnSurvey" onclick="switchDesignScope('survey')">📋 このアンケート専用</button>
+            <button class="scope-btn active" id="scopeBtnSurvey" onclick="switchDesignScope('survey')">📝 このアンケート専用</button>
             <button class="scope-btn" id="scopeBtnTenant" onclick="switchDesignScope('tenant')">🗂️ 全アンケート共通</button>
           </div>
           <p id="designScopeNote" style="font-size:12px;color:#888;margin-bottom:16px">このアンケートだけに適用されるデザインを設定します。設定がない場合は全アンケート共通のデザインが使われます。</p>
@@ -437,7 +447,7 @@
 
             <!-- プライバシーポリシー設定（リッチテキストエディタ） -->
             <div class="form-group" id="privacyGroup">
-              <label>📋 プライバシーポリシー文</label>
+              <label>🔒 プライバシーポリシー文</label>
               <p style="font-size:12px;color:#888;margin-bottom:8px">アンケート送信ボタン上に表示されます。空欄の場合はデフォルト文が表示されます。</p>
 
               <!-- エディタツールバー -->
@@ -509,7 +519,7 @@
                 <option value="rating">★ 星評価</option>
                 <option value="number">🔢 数値入力</option>
                 <option value="tel">📞 電話番号</option>
-                <option value="email">📧 メールアドレス</option>
+                <option value="email">✉️ メールアドレス</option>
                 <option value="date">📅 日付選択</option>
                 <option value="image_choice">🖼️ 画像選択</option>
                 <option value="file">📎 ファイルアップロード</option>
@@ -528,7 +538,7 @@
           <p style="font-size:13px;color:#666;margin-bottom:8px">お客様に共有するURLです：</p>
           <div class="survey-url-box" id="surveyUrlBox">—</div>
           <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
-            <button class="btn btn-secondary btn-sm" onclick="copyUrl()">📋 URLをコピー</button>
+            <button class="btn btn-secondary btn-sm" onclick="copyUrl()">🔗 URLをコピー</button>
             <button class="btn btn-secondary btn-sm" onclick="showQR()">📷 QRコードを表示</button>
           </div>
           <div class="qr-box" id="qrArea" style="display:none">
@@ -544,7 +554,7 @@
     <!-- タブ: メール設定 -->
     <div id="tab-email" class="tab-content">
       <div class="panel">
-        <h2>📧 お礼メール設定</h2>
+        <h2>💌 お礼メール設定</h2>
         <p style="font-size:13px;color:#666;margin-bottom:20px">アンケートにメールアドレス項目がある場合、回答送信時に自動でお礼メールを送信します。アンケートごとに文面を設定できます。</p>
         <div class="form-group" style="margin-bottom:20px">
           <label>設定対象のアンケート</label>
@@ -619,7 +629,7 @@
     <div id="tab-report" class="tab-content">
       <div class="panel">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
-          <h2 style="margin:0">📅 定期CSVレポート設定</h2>
+          <h2 style="margin:0">🔁 定期CSVレポート設定</h2>
           <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:14px;font-weight:bold">
             <input type="checkbox" id="reportEnabled" style="width:18px;height:18px;accent-color:#1A6FA8;-webkit-appearance:checkbox;appearance:checkbox">
             送信を有効にする
@@ -726,7 +736,7 @@
           <option value="rating">★ 星評価</option>
           <option value="number">🔢 数値入力</option>
           <option value="tel">📞 電話番号</option>
-          <option value="email">📧 メールアドレス</option>
+          <option value="email">✉️ メールアドレス</option>
           <option value="date">📅 日付選択</option>
           <option value="image_choice">🖼️ 画像選択</option>
           <option value="file">📎 ファイルアップロード</option>
@@ -854,6 +864,40 @@
 </div>
 
 <script>
+
+  // 画面内のお知らせ（ブラウザの alert の代わり）
+  // type: 'success'（完了）/ 'error'（失敗・入力の誤り）/ 'info'（その他）
+  // 完了とその他は数秒で消える。失敗は読む前に消えないよう、✕ で閉じるまで残す
+  function showToast(message, type) {
+    type = type || 'info';
+    var wrap = document.getElementById('toastWrap');
+    if (!wrap) {
+      wrap = document.createElement('div');
+      wrap.id = 'toastWrap';
+      wrap.className = 'toast-wrap';
+      document.body.appendChild(wrap);
+    }
+    var el = document.createElement('div');
+    el.className = 'toast ' + type;
+    el.setAttribute('role', type === 'error' ? 'alert' : 'status');
+    var text = document.createElement('div');
+    text.textContent = message;
+    var close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'toast-close';
+    close.setAttribute('aria-label', '閉じる');
+    close.textContent = '✕';
+    el.appendChild(text);
+    el.appendChild(close);
+    var remove = function() {
+      if (!el.parentNode) return;
+      el.classList.add('closing');
+      setTimeout(function() { if (el.parentNode) el.parentNode.removeChild(el); }, 150);
+    };
+    close.addEventListener('click', remove);
+    wrap.appendChild(el);
+    if (type !== 'error') setTimeout(remove, 4000);
+  }
 
   // XSS対策：文字列をエスケープする
   function esc(str) {
@@ -1010,7 +1054,7 @@
   }
 
   function copyUrl() {
-    navigator.clipboard.writeText(document.getElementById('surveyUrlBox').textContent).then(function() { alert('URLをコピーしました！'); });
+    navigator.clipboard.writeText(document.getElementById('surveyUrlBox').textContent).then(function() { showToast('URLをコピーしました', 'success'); });
   }
 
   function showQR() {
@@ -1022,7 +1066,8 @@
 
   function downloadQR() {
     var canvas = document.querySelector('#qrcode canvas');
-    if (!canvas) { alert('QRコードを先に表示してください'); return; }
+    if (!canvas) { showQR(); canvas = document.querySelector('#qrcode canvas'); }   // まだ表示していなければ、ここで作る
+    if (!canvas) { showToast('QRコードを作れませんでした。もう一度お試しください。', 'error'); return; }
     var a = document.createElement('a');
     a.href = canvas.toDataURL('image/png');
     a.download = (currentSurvey ? currentSurvey.title : 'qr') + '_QR.png';
@@ -1033,7 +1078,7 @@
     if (!currentSurvey) return;
     var title = document.getElementById('surveyTitle').value.trim();
     var description = document.getElementById('surveyDescription').value.trim();
-    if (!title) { alert('タイトルを入力してください'); return; }
+    if (!title) { showToast('タイトルを入力してください', 'error'); return; }
     try {
       var thanksMessage = document.getElementById('surveyThanksMessage').value.trim();
       var res = await apiFetch(BASE_URL + '/api/surveys', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: currentSurvey.id, tenant: TENANT, title: title, description: description, thanksMessage: thanksMessage }) });
@@ -1208,14 +1253,14 @@
 
   function saveQuestion() {
     var label = document.getElementById('qLabel').value.trim();
-    if (!label) { alert('質問文を入力してください'); return; }
+    if (!label) { showToast('質問文を入力してください', 'error'); return; }
     var type = document.getElementById('qType').value;
     var placeholder = document.getElementById('qPlaceholder').value.trim();
     var required = document.getElementById('qRequired').checked;
     var options = [];
     if (type === 'radio' || type === 'checkbox' || type === 'select') {
       document.querySelectorAll('#optionsList .option-row input').forEach(function(inp) { if (inp.value.trim()) options.push(inp.value.trim()); });
-      if (options.length === 0) { alert('選択肢を1つ以上入力してください'); return; }
+      if (options.length === 0) { showToast('選択肢を1つ以上入力してください', 'error'); return; }
     }
     var q = { id: 'q_' + Date.now(), label: label, type: type, required: required, options: options };
     if (placeholder) q.placeholder = placeholder;
@@ -1309,7 +1354,7 @@
         '<div class="survey-item-meta">作成日：' + date + '　質問数：' + qCount + '件　回答数：<span id="cnt_' + s.id + '" style="color:#1A6FA8;font-weight:bold">...</span>件</div>' +
         '</div><div class="survey-item-actions">' +
         '<button class="btn btn-sm ' + (isActive ? 'btn-secondary' : 'btn-success') + '" style="min-width:96px" onclick="toggleActive(\'' + s.id + '\')">' + (isActive ? '非公開にする' : '公開する') + '</button>' +
-        '<button class="btn btn-secondary btn-sm" onclick="duplicateSurvey(\'' + s.id + '\')">📋 複製</button>' +
+        '<button class="btn btn-secondary btn-sm" onclick="duplicateSurvey(\'' + s.id + '\')">📑 複製</button>' +
         '<button class="btn btn-primary btn-sm" onclick="selectSurveyFromList(\'' + s.id + '\')">開く</button>' +
         '<button class="btn btn-danger btn-sm" onclick="deleteSurvey(\'' + s.id + '\')">削除</button>' +
         '</div></div>';
@@ -1346,7 +1391,7 @@
 
   async function createSurvey() {
     var title = document.getElementById('newSurveyTitle').value.trim();
-    if (!title) { alert('タイトルを入力してください'); return; }
+    if (!title) { showToast('タイトルを入力してください', 'error'); return; }
     var description = document.getElementById('newSurveyDescription').value.trim();
     try {
       var res = await apiFetch(BASE_URL + '/api/surveys', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tenant: TENANT, title: title, description: description, questions: [], active: true }) });
@@ -1357,8 +1402,8 @@
         document.getElementById('surveySelect').value = newSurvey.id;
         onSurveyChange();
         switchTab('builder');
-      } else { alert('作成に失敗しました'); }
-    } catch (e) { alert('エラー: ' + e.message); }
+      } else { showToast('作成に失敗しました', 'error'); }
+    } catch (e) { console.error('アンケートの作成に失敗しました', e); showToast('アンケートを作成できませんでした。時間をおいてもう一度お試しください。', 'error'); }
   }
 
   async function duplicateSurvey(id) {
@@ -1366,9 +1411,9 @@
     if (!src || !confirm('「' + src.title + '」を複製しますか？')) return;
     try {
       var res = await apiFetch(BASE_URL + '/api/surveys', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tenant: TENANT, title: src.title + '（コピー）', description: src.description || '', questions: src.questions || [], active: false }) });
-      if (res.ok) { await loadSurveys(); renderSurveyList(); alert('複製しました！（非公開で作成されました）'); }
-      else { alert('複製に失敗しました'); }
-    } catch (e) { alert('エラー: ' + e.message); }
+      if (res.ok) { await loadSurveys(); renderSurveyList(); showToast('複製しました（非公開で作成されました）', 'success'); }
+      else { showToast('複製に失敗しました', 'error'); }
+    } catch (e) { console.error('アンケートの複製に失敗しました', e); showToast('複製できませんでした。時間をおいてもう一度お試しください。', 'error'); }
   }
 
   async function toggleActive(id) {
@@ -1378,8 +1423,8 @@
     try {
       var res = await apiFetch(BASE_URL + '/api/surveys', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: s.id, tenant: TENANT, active: newActive }) });
       if (res.ok) { s.active = newActive; renderSurveyList(); loadSurveys(); }
-      else { alert('変更に失敗しました'); }
-    } catch (e) { alert('エラー: ' + e.message); }
+      else { showToast('変更に失敗しました', 'error'); }
+    } catch (e) { console.error('公開状態の変更に失敗しました', e); showToast('公開・非公開を切り替えられませんでした。時間をおいてもう一度お試しください。', 'error'); }
   }
 
   async function deleteSurvey(id) {
@@ -1390,8 +1435,8 @@
         allSurveys = allSurveys.filter(function(s) { return s.id !== id; });
         if (currentSurvey && currentSurvey.id === id) { currentSurvey = null; document.getElementById('surveySelect').value = ''; onSurveyChange(); }
         renderSurveyList(); loadSurveys();
-      } else { alert('削除に失敗しました'); }
-    } catch (e) { alert('エラー: ' + e.message); }
+      } else { showToast('削除に失敗しました', 'error'); }
+    } catch (e) { console.error('アンケートの削除に失敗しました', e); showToast('アンケートを削除できませんでした。時間をおいてもう一度お試しください。', 'error'); }
   }
 
   async function fetchPeriod() {
@@ -1546,12 +1591,12 @@
         allResponses = allResponses.filter(function(r) { return r.id !== id; });
         filteredResponses = filteredResponses.filter(function(r) { return r.id !== id; });
         renderResponseTable(); renderCharts();
-      } else { alert('削除に失敗しました'); }
-    } catch (e) { alert('削除エラー: ' + e.message); }
+      } else { showToast('削除に失敗しました', 'error'); }
+    } catch (e) { console.error('回答の削除に失敗しました', e); showToast('回答を削除できませんでした。時間をおいてもう一度お試しください。', 'error'); }
   }
 
   function downloadCSV() {
-    if (!currentSurvey || filteredResponses.length === 0) { alert('データがありません'); return; }
+    if (!currentSurvey || filteredResponses.length === 0) { showToast('データがありません', 'info'); return; }
     var questions = currentSurvey.questions || [];
     var headers = ['日時'].concat(questions.map(function(q) { return q.label; }));
     var rows = filteredResponses.map(function(r) {
@@ -1652,7 +1697,7 @@
   function onLogoSelected(event) {
     var file = event.target.files[0];
     if (!file) return;
-    if (file.size > 500 * 1024) { alert('画像サイズは500KB以下にしてください'); return; }
+    if (file.size > 500 * 1024) { showToast('画像サイズは500KB以下にしてください', 'error'); return; }
     var reader = new FileReader();
     reader.onload = function(e) {
       currentLogoBase64 = e.target.result;
@@ -1711,7 +1756,7 @@
   function onQuestionImageSelected(event) {
     var file = event.target.files[0];
     if (!file) return;
-    if (file.size > 1024 * 1024) { alert('画像サイズは1MB以下にしてください'); return; }
+    if (file.size > 1024 * 1024) { showToast('画像サイズは1MB以下にしてください', 'error'); return; }
     var reader = new FileReader();
     reader.onload = function(e) {
       currentQImageBase64 = e.target.result;
@@ -1755,7 +1800,7 @@
   function onImageChoiceFileSelected(input, idx) {
     var file = input.files[0];
     if (!file) return;
-    if (file.size > 500 * 1024) { alert('画像サイズは500KB以下にしてください'); return; }
+    if (file.size > 500 * 1024) { showToast('画像サイズは500KB以下にしてください', 'error'); return; }
     var reader = new FileReader();
     reader.onload = function(e) {
       var row = input.closest('.option-row');
@@ -1799,7 +1844,7 @@
   function rteInsertLink() {
     var selection = window.getSelection();
     if (!selection || selection.isCollapsed) {
-      alert('リンクにしたいテキストを選択してから押してください');
+      showToast('リンクにしたいテキストを選択してから押してください', 'error');
       return;
     }
     var url = prompt('リンクURLを入力してください', 'https://');
@@ -1914,7 +1959,7 @@
 
   async function saveEmailSettings() {
     var surveyId = document.getElementById('emailSurveySelect').value;
-    if (!surveyId) { alert('アンケートを選択してください'); return; }
+    if (!surveyId) { showToast('アンケートを選択してください', 'error'); return; }
     try {
       var res = await apiFetch(BASE_URL + '/api/emailsettings', {
         method: 'POST',
@@ -2153,7 +2198,7 @@
 
   function openBulkMailModal() {
     var emails = getSelectedEmails();
-    if (emails.length === 0) { alert('送信先が選択されていません'); return; }
+    if (emails.length === 0) { showToast('送信先が選択されていません', 'error'); return; }
     document.getElementById('bulkMailCount').textContent = emails.length;
     document.getElementById('bulkMailSubject').value = '';
     document.getElementById('bulkMailBody').value = '';
@@ -2183,7 +2228,7 @@
     var sendBtn = document.getElementById('bulkMailSendBtn');
     if (mode && mode.value === 'scheduled') {
       area.style.setProperty('display', 'flex', 'important');
-      sendBtn.textContent = '📅 予約保存';
+      sendBtn.textContent = '⏰ 予約保存';
     } else {
       area.style.setProperty('display', 'none', 'important');
       sendBtn.textContent = '📧 送信';
@@ -2197,8 +2242,8 @@
     var mode = document.querySelector('input[name="bulkMailMode"]:checked');
     var statusEl = document.getElementById('bulkMailStatus');
 
-    if (!subject) { alert('件名を入力してください'); return; }
-    if (!bodyText) { alert('本文を入力してください'); return; }
+    if (!subject) { showToast('件名を入力してください', 'error'); return; }
+    if (!bodyText) { showToast('本文を入力してください', 'error'); return; }
 
     var scheduleMode = mode ? mode.value : 'now';
     var scheduledAt = null;
@@ -2206,10 +2251,10 @@
     if (scheduleMode === 'scheduled') {
       var date = document.getElementById('bulkMailDate').value;
       var time = document.getElementById('bulkMailTime').value;
-      if (!date || !time) { alert('送信日時を入力してください'); return; }
+      if (!date || !time) { showToast('送信日時を入力してください', 'error'); return; }
       // JSTをUTCに変換
       scheduledAt = new Date(date + 'T' + time + ':00+09:00').toISOString();
-      if (new Date(scheduledAt) <= new Date()) { alert('送信日時は現在より後の日時を指定してください'); return; }
+      if (new Date(scheduledAt) <= new Date()) { showToast('送信日時は現在より後の日時を指定してください', 'error'); return; }
     }
 
     document.getElementById('bulkMailSendBtn').disabled = true;
@@ -2235,13 +2280,13 @@
           statusEl.textContent = '✅ 送信完了：成功 ' + data.successCount + '件' + (data.failCount > 0 ? '　失敗 ' + data.failCount + '件' : '');
           statusEl.style.cssText = 'display:block;background:#e8f5e9;color:#2e7d32;padding:8px 12px;border-radius:6px;font-size:13px';
         }
-        document.getElementById('bulkMailSendBtn').textContent = scheduleMode === 'scheduled' ? '📅 予約保存' : '📧 送信';
+        document.getElementById('bulkMailSendBtn').textContent = scheduleMode === 'scheduled' ? '⏰ 予約保存' : '📧 送信';
         setTimeout(function() { closeBulkMailModal(); }, 2000);
       } else {
         statusEl.textContent = '❌ ' + (data.error || '送信に失敗しました');
         statusEl.style.cssText = 'display:block;background:#fce8e6;color:#c62828;padding:8px 12px;border-radius:6px;font-size:13px';
         document.getElementById('bulkMailSendBtn').disabled = false;
-        document.getElementById('bulkMailSendBtn').textContent = scheduleMode === 'scheduled' ? '📅 予約保存' : '📧 送信';
+        document.getElementById('bulkMailSendBtn').textContent = scheduleMode === 'scheduled' ? '⏰ 予約保存' : '📧 送信';
       }
     } catch (e) {
       statusEl.textContent = '❌ エラー: ' + e.message;
@@ -2284,8 +2329,8 @@
     try {
       var res = await apiFetch(BASE_URL + '/api/bulkmail/' + id, { method: 'DELETE' });
       if (res.ok) { openScheduledMails(); }
-      else { alert('削除に失敗しました'); }
-    } catch (e) { alert('エラー: ' + e.message); }
+      else { showToast('削除に失敗しました', 'error'); }
+    } catch (e) { console.error('予約メールの削除に失敗しました', e); showToast('予約を削除できませんでした。時間をおいてもう一度お試しください。', 'error'); }
   }
 
 </script>
@@ -2334,7 +2379,7 @@
     <!-- 予約メール一覧モーダル -->
     <div id="scheduledMailModal" class="modal-overlay" style="display:none">
       <div class="modal-box" style="max-width:640px">
-        <h3>📅 予約メール一覧</h3>
+        <h3>⏰ 予約メール一覧</h3>
         <div style="padding:20px 24px">
           <div id="scheduledMailList"><div class="loading">読み込み中...</div></div>
           <div style="display:flex;justify-content:flex-end;margin-top:16px">
@@ -2439,7 +2484,7 @@
         a.click();
         document.body.removeChild(a);
         setTimeout(function() { URL.revokeObjectURL(objectUrl); }, 1000);
-      } catch(e) { alert('ダウンロードエラー: ' + e.message); }
+      } catch(e) { console.error('ファイルのダウンロードに失敗しました', e); showToast('ダウンロードできませんでした。時間をおいてもう一度お試しください。', 'error'); }
     }
 
     async function deleteFile(blobName) {
@@ -2448,7 +2493,7 @@
         var res = await apiFetch(BASE_URL + '/api/filedelete?blobName=' + encodeURIComponent(blobName), { method: 'DELETE' });
         if (!res.ok) throw new Error('削除失敗');
         await refreshFileList();
-      } catch(e) { alert('削除エラー: ' + e.message); }
+      } catch(e) { console.error('ファイルの削除に失敗しました', e); showToast('ファイルを削除できませんでした。時間をおいてもう一度お試しください。', 'error'); }
     }
 
     async function staffUploadFiles(fileList) {

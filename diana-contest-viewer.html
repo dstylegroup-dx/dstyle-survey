@@ -346,6 +346,21 @@
       .applicant-grid { grid-template-columns: 1fr; }
       .summary-row { flex-direction: column; }
     }
+
+    .error-banner { gap: 12px; align-items: flex-start; }
+    .error-banner-close { background: none; border: none; color: inherit; font-size: 16px; line-height: 1; cursor: pointer; margin-left: auto; padding: 2px; opacity: .8; }
+    .error-banner-close:hover { opacity: 1; }
+
+    /* 画面内のお知らせ（ブラウザの alert の代わり） */
+    .toast-wrap { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 4000; display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; width: max-content; max-width: 92vw; }
+    .toast { pointer-events: auto; min-width: 240px; max-width: min(92vw, 480px); padding: 12px 14px 12px 16px; border-radius: 10px; background: #333; color: #fff; font-size: 14px; line-height: 1.6; box-shadow: 0 6px 20px rgba(0,0,0,.2); display: flex; gap: 12px; align-items: flex-start; white-space: pre-wrap; word-break: break-word; animation: toastIn .2s ease-out; }
+    .toast.success { background: #2e7d32; }
+    .toast.error { background: #c62828; }
+    .toast-close { background: none; border: none; color: inherit; font-size: 16px; line-height: 1; cursor: pointer; margin-left: auto; opacity: .85; padding: 2px; }
+    .toast.closing { animation: toastOut .15s ease-in forwards; }
+    @keyframes toastIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+    @keyframes toastOut { to { opacity: 0; transform: translateY(10px); } }
+    @media (prefers-reduced-motion: reduce) { .toast, .toast.closing { animation: none; } }
   </style>
 </head>
 <body>
@@ -387,7 +402,7 @@
   </div>
 
   <div class="main">
-    <div class="error-banner" id="errorBanner"></div>
+    <div class="error-banner" id="errorBanner" role="alert"><span id="errorBannerText" style="white-space:pre-line;"></span><button type="button" class="error-banner-close" aria-label="閉じる" onclick="document.getElementById('errorBanner').style.display='none'">✕</button></div>
 
     <!-- コンテスト選択 -->
     <div class="contest-bar">
@@ -643,7 +658,7 @@ async function checkAccessAndShow() {
     const data = await res.json();
     const userGroups = (data.value || []).map(g => g.id.toLowerCase());
     const hasAccess = ALLOWED_GROUPS.some(g => userGroups.includes(g.toLowerCase()));
-    if (!hasAccess) { showLoginError('アクセス権限がありません。<br>閲覧できるグループに所属しているかご確認ください。<br>解決しない場合はICTへお問い合わせください。'); showLogin(); return; }
+    if (!hasAccess) { showLoginError('アクセス権限がありません。<br>閲覧できるグループに所属しているかご確認ください。<br>解決しない場合はディライトテクノロジーズ事業部にお問い合わせください。'); showLogin(); return; }
     document.getElementById('userBadge').textContent = currentAccount.name || currentAccount.username;
     hideLoading();
     showMain();
@@ -1220,7 +1235,7 @@ async function downloadImage(blobName, label) {
       });
       if (res.ok) { const d = await res.json(); url = d.downloadUrl; }
     }
-    if (!url) { alert('ダウンロードURLを取得できませんでした'); return; }
+    if (!url) { showToast('ダウンロードURLを取得できませんでした', 'error'); return; }
 
     // SASのURLはクロスオリジンのためdownload属性が効かないので
     // fetchでバイナリ取得→BlobURL経由で強制ダウンロード
@@ -1243,7 +1258,7 @@ async function downloadImage(blobName, label) {
     a.click();
     document.body.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
-  } catch(e) { alert('ダウンロードに失敗しました: ' + e.message); }
+  } catch(e) { showToast('ダウンロードに失敗しました: ' + e.message, 'error'); }
 }
 
 // ============================================================
@@ -1857,13 +1872,23 @@ function applicantEditHtml(r) {
         <button class="btn btn-primary" id="applicantEditSave" onclick="saveApplicantEdit()">照合して保存</button>
         <button class="btn btn-secondary" onclick="toggleApplicantEdit(false)">キャンセル</button>
       </div>
+      <div id="applicantEditStatus" role="alert" style="display:none;margin-top:10px;font-size:13px;color:#c0392b;white-space:pre-line;"></div>
     </div>`;
 }
 
 function toggleApplicantEdit(open) {
   document.getElementById('applicantEditForm').style.display = open ? 'block' : 'none';
   document.getElementById('applicantEditOpen').style.display = open ? 'none' : '';
+  setApplicantEditStatus('');
   if (open) document.getElementById('editApplicantName').focus();
+}
+
+// 照合できなかった理由を、修正フォームの中に赤字で出す（空文字で消す）
+function setApplicantEditStatus(msg) {
+  const el = document.getElementById('applicantEditStatus');
+  if (!el) return;
+  el.textContent = msg;
+  el.style.display = msg ? 'block' : 'none';
 }
 
 async function saveApplicantEdit() {
@@ -1871,7 +1896,8 @@ async function saveApplicantEdit() {
   if (!r) return;
   const name = document.getElementById('editApplicantName').value;
   const code = document.getElementById('editApplicantCode').value;
-  if (!name.trim() || !code.trim()) { alert('氏名とダイアナコードを入力してください。'); return; }
+  setApplicantEditStatus('');
+  if (!name.trim() || !code.trim()) { showToast('氏名とダイアナコードを入力してください。', 'error'); return; }
 
   // 書き込む設問は、サーバー側で回答ごとにその回答のフォームから選ぶ
   const ids = (r._ids && r._ids.length) ? r._ids : [r.id];
@@ -1895,7 +1921,7 @@ async function saveApplicantEdit() {
     data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
   } catch (e) {
-    alert('保存できませんでした: ' + e.message);
+    showToast('保存できませんでした: ' + e.message, 'error');
     btn.disabled = false;
     btn.textContent = '照合して保存';
     return;
@@ -1908,7 +1934,7 @@ async function saveApplicantEdit() {
     unavailable: '会員情報を取得できないため、照合できません。'
   };
   if (data.status !== 'ok') {
-    alert(messages[data.status] || '照合できませんでした。');
+    setApplicantEditStatus(messages[data.status] || '照合できませんでした。');
     btn.disabled = false;
     btn.textContent = '照合して保存';
     return;
@@ -1919,7 +1945,7 @@ async function saveApplicantEdit() {
   const idx = filteredResponses.findIndex(x => ((x._ids && x._ids.length) ? x._ids : [x.id]).some(id => ids.includes(id)));
   if (idx < 0) {
     closeModal();
-    alert('修正しました。（現在の絞り込み条件では表示されません）');
+    showToast('修正しました。（現在の絞り込み条件では表示されません）', 'success');
     return;
   }
   await showDetail(idx);
@@ -2069,7 +2095,7 @@ function downloadSingleCSV() {
 }
 
 function downloadCSV() {
-  if (filteredResponses.length === 0) { alert('データがありません'); return; }
+  if (filteredResponses.length === 0) { showToast('データがありません', 'info'); return; }
 
   // 全回答に存在するキーを収集（順序保持）
   const answerKeys = [...new Set(filteredResponses.flatMap(r => Object.keys(r.answers || {})))];
@@ -2119,7 +2145,7 @@ function toggleLayout() {
 // ============================================================
 async function printDetail() {
   const r = filteredResponses[currentDetailIndex];
-  if (!r) { alert('印刷するデータがありません'); return; }
+  if (!r) { showToast('印刷するデータがありません', 'info'); return; }
 
   // 応募写真（SAS URLの取得に時間がかかるため、先に取得しておく）
   let photoHtml = '';
@@ -2277,7 +2303,7 @@ async function printDetail() {
     </body></html>`;
 
   const w = window.open('', '_blank');
-  if (!w) { alert('ポップアップがブロックされました。印刷するにはポップアップを許可してください。'); return; }
+  if (!w) { showToast('ポップアップがブロックされました。印刷するにはポップアップを許可してください。', 'error'); return; }
   w.document.write(html);
   w.document.close();
 }
@@ -2286,7 +2312,7 @@ async function printDetail() {
 // 印刷（応募者一覧）
 // ============================================================
 function printList() {
-  if (filteredResponses.length === 0) { alert('印刷するデータがありません'); return; }
+  if (filteredResponses.length === 0) { showToast('印刷するデータがありません', 'info'); return; }
 
   const fmt = (v) => (v == null || v === '') ? '-' : esc(String(v));
   const rows = filteredResponses.map((r, i) => {
@@ -2340,7 +2366,7 @@ function printList() {
     </body></html>`;
 
   const w = window.open('', '_blank');
-  if (!w) { alert('ポップアップがブロックされました。印刷するにはポップアップを許可してください。'); return; }
+  if (!w) { showToast('ポップアップがブロックされました。印刷するにはポップアップを許可してください。', 'error'); return; }
   w.document.write(html);
   w.document.close();
 }
@@ -2353,7 +2379,42 @@ function setLoadingText(t)  { document.querySelector('#loadingScreen .loading-te
 function showLogin()        { hideLoading(); document.getElementById('loginScreen').classList.add('show'); document.getElementById('mainScreen').classList.remove('show'); }
 function showMain()         { document.getElementById('loginScreen').classList.remove('show'); document.getElementById('mainScreen').classList.add('show'); }
 function showLoginError(m)  { const el = document.getElementById('loginError'); el.innerHTML = m; el.style.display = 'block'; }
-function showError(m)       { const el = document.getElementById('errorBanner'); el.textContent = m; el.style.display = 'block'; setTimeout(() => el.style.display = 'none', 8000); }
+// 読む前に消えないよう、✕ で閉じるまで残す
+function showError(m)       { const el = document.getElementById('errorBanner'); document.getElementById('errorBannerText').textContent = m; el.style.display = 'flex'; }
+
+// 画面内のお知らせ（ブラウザの alert の代わり）
+// type: 'success'（完了）/ 'error'（失敗・入力の誤り）/ 'info'（その他）
+// 完了とその他は数秒で消える。失敗は読む前に消えないよう、✕ で閉じるまで残す
+function showToast(message, type) {
+  type = type || 'info';
+  var wrap = document.getElementById('toastWrap');
+  if (!wrap) {
+    wrap = document.createElement('div');
+    wrap.id = 'toastWrap';
+    wrap.className = 'toast-wrap';
+    document.body.appendChild(wrap);
+  }
+  var el = document.createElement('div');
+  el.className = 'toast ' + type;
+  el.setAttribute('role', type === 'error' ? 'alert' : 'status');
+  var text = document.createElement('div');
+  text.textContent = message;
+  var close = document.createElement('button');
+  close.type = 'button';
+  close.className = 'toast-close';
+  close.setAttribute('aria-label', '閉じる');
+  close.textContent = '✕';
+  el.appendChild(text);
+  el.appendChild(close);
+  var remove = function() {
+    if (!el.parentNode) return;
+    el.classList.add('closing');
+    setTimeout(function() { if (el.parentNode) el.parentNode.removeChild(el); }, 150);
+  };
+  close.addEventListener('click', remove);
+  wrap.appendChild(el);
+  if (type !== 'error') setTimeout(remove, 4000);
+}
 
 // ============================================================
 // 起動

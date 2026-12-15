@@ -65,12 +65,18 @@
     .btn-logout { background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.4); color: #fff;
       border-radius: 6px; padding: 6px 13px; font-size: 12px; cursor: pointer; font-family: inherit;
       white-space: nowrap; flex-shrink: 0; }
+    .btn-portal { background: transparent; border: 1px solid rgba(255,255,255,.5); color: #fff; border-radius: 6px;
+      padding: 6px 13px; font-size: 12px; cursor: pointer; font-family: inherit; white-space: nowrap; flex-shrink: 0; text-decoration: none; }
+    .btn-portal:hover { background: rgba(255,255,255,.12); }
 
     .main { max-width: 1000px; margin: 0 auto; padding: 20px 16px 60px; }
     .card { background: #fff; border-radius: 12px; padding: 18px 20px; margin-bottom: 14px; box-shadow: 0 2px 12px rgba(123,79,110,0.07); }
     .note { font-size: 13px; color: #888; line-height: 1.8; }
     .err-banner { background: #fdf0ef; border: 1px solid #f5c6c2; color: #c0392b; border-radius: 9px;
-      padding: 12px 16px; font-size: 13px; margin-bottom: 14px; display: none; white-space: pre-wrap; }
+      padding: 12px 16px; font-size: 13px; margin-bottom: 14px; display: none; white-space: pre-wrap; gap: 12px; align-items: flex-start; }
+    .err-banner-close { background: none; border: none; color: inherit; font-size: 16px; line-height: 1; cursor: pointer; margin-left: auto; padding: 2px; opacity: .8; }
+    .err-banner-close:hover { opacity: 1; }
+    .note.note-error { color: #c0392b; font-weight: bold; }
 
     /* バー */
     .bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -149,7 +155,7 @@
       .topbar h1 { font-size: 14px; }
       .topbar .h1-long { display: none; }
       .user-badge { max-width: 34vw; font-size: 11px; padding: 4px 9px; }
-      .btn-logout { padding: 6px 10px; font-size: 11px; }
+      .btn-logout, .btn-portal { padding: 6px 10px; font-size: 11px; }
       .main { padding: 14px 12px 50px; }
       .card { padding: 14px 16px; }
       .sum-row { gap: 8px; }
@@ -166,6 +172,17 @@
       .grid { grid-template-columns: 1fr; }
       .ans-grid { grid-template-columns: 1fr; }
     }
+
+    /* 画面内のお知らせ（ブラウザの alert の代わり） */
+    .toast-wrap { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 4000; display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; width: max-content; max-width: 92vw; }
+    .toast { pointer-events: auto; min-width: 240px; max-width: min(92vw, 480px); padding: 12px 14px 12px 16px; border-radius: 10px; background: #333; color: #fff; font-size: 14px; line-height: 1.6; box-shadow: 0 6px 20px rgba(0,0,0,.2); display: flex; gap: 12px; align-items: flex-start; white-space: pre-wrap; word-break: break-word; animation: toastIn .2s ease-out; }
+    .toast.success { background: #2e7d32; }
+    .toast.error { background: #c62828; }
+    .toast-close { background: none; border: none; color: inherit; font-size: 16px; line-height: 1; cursor: pointer; margin-left: auto; opacity: .85; padding: 2px; }
+    .toast.closing { animation: toastOut .15s ease-in forwards; }
+    @keyframes toastIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+    @keyframes toastOut { to { opacity: 0; transform: translateY(10px); } }
+    @media (prefers-reduced-motion: reduce) { .toast, .toast.closing { animation: none; } }
   </style>
 </head>
 <body>
@@ -214,12 +231,13 @@
     </div>
     <div class="topbar-right">
       <span class="user-badge" id="userBadge">-</span>
+      <a id="portalLink" href="/" class="btn-portal" style="display:none" title="DStyle DX フォーム管理ポータルに戻る">🏠 ポータル</a>
       <button class="btn-logout" onclick="doLogout()">ログアウト</button>
     </div>
   </div>
 
   <div class="main">
-    <div class="err-banner" id="errBanner"></div>
+    <div class="err-banner" id="errBanner" role="alert"><span id="errBannerText"></span><button type="button" class="err-banner-close" aria-label="閉じる" onclick="document.getElementById('errBanner').style.display='none'">✕</button></div>
 
     <!-- 社員：サロン指定 -->
     <div class="card" id="salonCard" style="display:none">
@@ -327,6 +345,7 @@ let apiToken = null;
 let myRole = null;
 let mySalon = null;
 let myName = '';
+let myPortal = false;   // 社員がポータルに入れるか（チーフは常に false）
 let contests = [];
 let entries = [];
 let filtered = [];
@@ -420,6 +439,7 @@ async function ensureApiToken(mode, force) {
     if (cached) {
       const info = JSON.parse(cached);
       apiToken = info.token; myRole = info.role; mySalon = info.salonCode || null; myName = info.userName || '';
+      myPortal = !!info.portal;
       return;
     }
   }
@@ -441,7 +461,8 @@ async function ensureApiToken(mode, force) {
   if (!res.ok) throw new Error(data.error || ('認証に失敗しました（HTTP ' + res.status + '）'));
 
   apiToken = data.token; myRole = data.role; mySalon = data.salonCode || null; myName = data.userName || '';
-  sessionStorage.setItem('apiToken', JSON.stringify({ token: apiToken, role: myRole, salonCode: mySalon, userName: myName }));
+  myPortal = !!data.portal;
+  sessionStorage.setItem('apiToken', JSON.stringify({ token: apiToken, role: myRole, salonCode: mySalon, userName: myName, portal: myPortal }));
 }
 
 async function handleAuthFailure(e, mode) {
@@ -507,6 +528,11 @@ async function startApp() {
   document.getElementById('userBadge').textContent =
     (myRole === 'staff' ? '🏢 ' : '👑 ') + (myName || '') + (mySalon ? '（' + mySalon + '）' : '');
 
+  // ポータルへ戻るリンクは、ポータルに入れる社員にだけ出す（チーフには出さない）
+  if (myRole === 'staff' && (myPortal || sessionStorage.getItem('portalAccess') === '1')) {
+    document.getElementById('portalLink').style.display = '';
+  }
+
   if (myRole === 'staff') {
     document.getElementById('salonCard').style.display = 'block';
     const saved = sessionStorage.getItem('staffSalon');
@@ -542,8 +568,15 @@ async function onContestChange() { await loadEntries(); }
 
 function applySalon() {
   const v = (document.getElementById('salonInput').value || '').trim();
+  const note = document.getElementById('salonNote');
   // 空欄は全サロン表示
-  if (v && !/^\d{5}$/.test(v)) { alert('サロンコードは5桁の数字で入力してください。'); return; }
+  if (v && !/^\d{5}$/.test(v)) {
+    note.textContent = 'サロンコードは5桁の数字で入力してください。';
+    note.classList.add('note-error');
+    return;
+  }
+  note.classList.remove('note-error');
+  note.textContent = 'サロンコードを空欄のまま押すと、全サロン分を表示します。';
   if (v) sessionStorage.setItem('staffSalon', v);
   else sessionStorage.removeItem('staffSalon');
   loadEntries();
@@ -567,6 +600,7 @@ async function loadEntries(forceRefresh) {
     questionLabels = data.questionLabels || {};
     if (myRole === 'staff') {
       mySalon = data.salonCode || null;
+      document.getElementById('salonNote').classList.remove('note-error');
       document.getElementById('salonNote').textContent = mySalon
         ? 'サロン ' + mySalon + ' の応募状況を表示しています。'
         : '全サロンの応募状況を表示しています。サロンを絞るにはサロンコードを入力してください。';
@@ -995,11 +1029,45 @@ function showLogin() {
   document.getElementById('loginScreen').classList.add('show');
 }
 function showLoginError(m) { const el = document.getElementById('loginError'); el.textContent = m; el.style.display = 'block'; }
+// 読む前に消えないよう、✕ で閉じるまで残す
 function showError(m) {
   const el = document.getElementById('errBanner');
-  el.textContent = m;
-  el.style.display = 'block';
-  setTimeout(function() { el.style.display = 'none'; }, 10000);
+  document.getElementById('errBannerText').textContent = m;
+  el.style.display = 'flex';
+}
+
+// 画面内のお知らせ（ブラウザの alert の代わり）
+// type: 'success'（完了）/ 'error'（失敗・入力の誤り）/ 'info'（その他）
+// 完了とその他は数秒で消える。失敗は読む前に消えないよう、✕ で閉じるまで残す
+function showToast(message, type) {
+  type = type || 'info';
+  var wrap = document.getElementById('toastWrap');
+  if (!wrap) {
+    wrap = document.createElement('div');
+    wrap.id = 'toastWrap';
+    wrap.className = 'toast-wrap';
+    document.body.appendChild(wrap);
+  }
+  var el = document.createElement('div');
+  el.className = 'toast ' + type;
+  el.setAttribute('role', type === 'error' ? 'alert' : 'status');
+  var text = document.createElement('div');
+  text.textContent = message;
+  var close = document.createElement('button');
+  close.type = 'button';
+  close.className = 'toast-close';
+  close.setAttribute('aria-label', '閉じる');
+  close.textContent = '✕';
+  el.appendChild(text);
+  el.appendChild(close);
+  var remove = function() {
+    if (!el.parentNode) return;
+    el.classList.add('closing');
+    setTimeout(function() { if (el.parentNode) el.parentNode.removeChild(el); }, 150);
+  };
+  close.addEventListener('click', remove);
+  wrap.appendChild(el);
+  if (type !== 'error') setTimeout(remove, 4000);
 }
 function showEmpty(msg) {
   document.getElementById('dataArea').style.display = 'none';
