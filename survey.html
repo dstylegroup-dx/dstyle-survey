@@ -195,6 +195,9 @@ input[type="number"]::-webkit-inner-spin-button,
     .field-error-msg { color: #e74c3c; font-size: 13px; margin-top: 6px; display: none; }
     .entry-mismatch input { border-color: #e74c3c !important; background: #fff8f8 !important; }
     .field-error .field-error-msg { display: block; }
+    .field-error .code-msg { display: none; }
+    .code-format-error .field-error-msg { display: none; }
+    .code-format-error .code-msg { display: block; }
     @media (min-width: 480px) { .radio-group.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } }
     /* ファイルアップロード */
     .file-upload-area { border: 2px dashed #ddd; border-radius: 8px; padding: 24px; text-align: center; background: #fafafa; cursor: pointer; transition: all 0.2s; }
@@ -272,6 +275,18 @@ input[type="number"]::-webkit-inner-spin-button,
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#039;');
+  }
+
+  // ダイアナコードの設問（文字入力・数値入力で、設問名に「ダイアナコード」を含むもの）
+  var DIANA_CODE_LEN = 10;
+  function isDianaCodeQ(q) {
+    return (q.type === 'text' || q.type === 'number') && String(q.label || '').indexOf('ダイアナコード') >= 0;
+  }
+  // 全角数字を半角に直し、数字以外を取り除く
+  function toDianaCodeDigits(v) {
+    return String(v || '')
+      .replace(/[０-９]/g, function(c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); })
+      .replace(/[^0-9]/g, '');
   }
 
   // ラベルの文言から雰囲気の合うアイコンを推定（なければ既定アイコン）
@@ -642,6 +657,29 @@ input[type="number"]::-webkit-inner-spin-button,
       });
     });
 
+    // ダイアナコード：半角数字10桁だけを入力できるようにする
+    // 全角数字は半角に直し、数字以外（空白・ハイフンなど）は取り除く
+    survey.questions.forEach(function(q) {
+      if (!isDianaCodeQ(q)) return;
+      var el = document.getElementById('q_' + q.id);
+      if (!el) return;
+      el.setAttribute('inputmode', 'numeric');
+      el.setAttribute('autocomplete', 'off');
+      el.removeAttribute('pattern');
+      var msg = document.createElement('div');
+      msg.className = 'field-error-msg code-msg';
+      msg.textContent = '半角数字10桁で入力してください';
+      el.insertAdjacentElement('afterend', msg);
+      var composing = false;
+      var normalize = function() {
+        var v = toDianaCodeDigits(el.value).slice(0, DIANA_CODE_LEN);
+        if (v !== el.value) el.value = v;
+      };
+      el.addEventListener('compositionstart', function() { composing = true; });
+      el.addEventListener('compositionend', function() { composing = false; normalize(); });
+      el.addEventListener('input', function() { if (!composing) normalize(); });
+    });
+
     // 長文の文字数カウント
     document.querySelectorAll('textarea[data-maxlen]').forEach(function(ta) {
       var qid = ta.id.replace(/^q_/, '');
@@ -668,7 +706,7 @@ input[type="number"]::-webkit-inner-spin-button,
       btn.textContent = '送信中...';
       errorMsg.style.display = 'none';
       // 全エラークリア
-      document.querySelectorAll('.section').forEach(function(s) { s.classList.remove('field-error'); s.classList.remove('entry-mismatch'); });
+      document.querySelectorAll('.section').forEach(function(s) { s.classList.remove('field-error'); s.classList.remove('entry-mismatch'); s.classList.remove('code-format-error'); });
 
       // バリデーション
       var hasError = false;
@@ -711,6 +749,18 @@ input[type="number"]::-webkit-inner-spin-button,
           try { if (!hidden || !JSON.parse(hidden.value || '[]').length) isEmpty = true; } catch(e) { isEmpty = true; }
         }
         if (isEmpty && section) { section.classList.add('field-error'); hasError = true; }
+      });
+      // ダイアナコードの形式チェック（入力があるときだけ。必須でない設問も対象）
+      survey.questions.forEach(function(q) {
+        if (!isDianaCodeQ(q)) return;
+        var el = document.getElementById('q_' + q.id);
+        var section = document.getElementById('section_' + q.id);
+        if (!el || (section && section.getAttribute('data-hidden') === 'true')) return;
+        var v = el.value.trim();
+        if (v && !new RegExp('^[0-9]{' + DIANA_CODE_LEN + '}$').test(v)) {
+          if (section) { section.classList.add('field-error'); section.classList.add('code-format-error'); }
+          hasError = true;
+        }
       });
       // 文字数制限のチェック（必須でない設問も対象）
       survey.questions.forEach(function(q) {
