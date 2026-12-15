@@ -31,6 +31,24 @@
     .tab-btn { padding: 8px 12px; border: none; background: none; font-size: 12px; font-weight: bold; color: #888; cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -2px; white-space: nowrap; }
     .tab-btn.active { color: #7B4F6E; border-bottom-color: #7B4F6E; }
     .tab-btn:hover { color: #7B4F6E; }
+    .tab-btn:disabled { color: #ccc; cursor: not-allowed; }
+    /* 確認ウィンドウ（ブラウザの confirm の代わり） */
+    .cd-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 3000; display: flex; align-items: center; justify-content: center; padding: 20px; animation: cdFade .18s ease-out; }
+    .cd-box { background: white; border-radius: 14px; width: 100%; max-width: 400px; box-shadow: 0 12px 40px rgba(0,0,0,0.25); padding: 28px 24px 20px; text-align: center; animation: cdPop .22s cubic-bezier(.2,.9,.3,1.3); }
+    .cd-icon { width: 52px; height: 52px; border-radius: 50%; margin: 0 auto 14px; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: bold; background: #f5eef3; color: #7B4F6E; }
+    .cd-box.danger .cd-icon { background: #fdecea; color: #e74c3c; animation: cdShake .4s .15s; }
+    .cd-msg { font-size: 15px; color: #333; line-height: 1.7; white-space: pre-wrap; word-break: break-word; margin-bottom: 22px; }
+    .cd-foot { display: flex; gap: 10px; }
+    .cd-foot button { flex: 1; padding: 11px; border-radius: 8px; font-size: 14px; font-weight: bold; cursor: pointer; border: none; }
+    .cd-cancel { background: #f0f0f0; color: #555; }
+    .cd-ok { background: #7B4F6E; color: white; }
+    .cd-box.danger .cd-ok { background: #e74c3c; }
+    .cd-overlay.closing { animation: cdFade .15s ease-in reverse forwards; }
+    .cd-overlay.closing .cd-box { animation: cdPop .15s ease-in reverse forwards; }
+    @keyframes cdFade { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes cdPop { from { opacity: 0; transform: scale(.85) translateY(10px); } to { opacity: 1; transform: none; } }
+    @keyframes cdShake { 0%,100% { transform: none; } 25% { transform: rotate(-12deg); } 75% { transform: rotate(12deg); } }
+    @media (prefers-reduced-motion: reduce) { .cd-overlay, .cd-box, .cd-icon { animation: none !important; } }
     .tab-content { display: none; }
     .tab-content.active { display: block; }
     .panel { background: white; border-radius: 10px; padding: 24px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); margin-bottom: 20px; }
@@ -272,16 +290,16 @@
   </div>
   <div class="main">
     <div class="tabs">
-      <button class="tab-btn active" onclick="switchTab('responses')">📊 回答データ</button>
-      <button class="tab-btn" onclick="switchTab('builder')">⚙️ アンケート設定</button>
-      <button class="tab-btn" onclick="switchTab('surveys')">📋 アンケート管理</button>
+      <button class="tab-btn needs-survey" onclick="switchTab('responses')" disabled title="上のドロップダウンからアンケートを選択すると使えます">📊 回答データ</button>
+      <button class="tab-btn needs-survey" onclick="switchTab('builder')" disabled title="上のドロップダウンからアンケートを選択すると使えます">⚙️ アンケート設定</button>
+      <button class="tab-btn active" onclick="switchTab('surveys')">📋 アンケート管理</button>
       <button class="tab-btn" onclick="switchTab('email')">📧 メール設定</button>
       <button class="tab-btn" onclick="switchTab('emaillog')">📨 メール送信ログ</button>
       <button class="tab-btn" onclick="switchTab('report')">📅 定期レポート</button>
     </div>
 
     <!-- タブ1: 回答データ -->
-    <div id="tab-responses" class="tab-content active">
+    <div id="tab-responses" class="tab-content">
       <div id="noSurveyMsg" class="panel" style="text-align:center;color:#888;">上のドロップダウンからアンケートを選択してください</div>
       <div id="responseContent" style="display:none">
         <div class="summary" id="summaryArea"></div>
@@ -772,7 +790,7 @@
       </div>
     </div>
     <!-- タブ3: アンケート管理 -->
-    <div id="tab-surveys" class="tab-content">
+    <div id="tab-surveys" class="tab-content active">
       <div class="panel">
         <h2>📋 アンケート一覧</h2>
         <div style="margin-bottom:16px"><button class="btn btn-primary" onclick="openCreateSurvey()">＋ 新規アンケート作成</button></div>
@@ -1062,6 +1080,47 @@
     return res;
   }
 
+  // 確認ウィンドウ（ブラウザの confirm の代わり）。OK なら true を返す
+  // danger: 削除などの取り消せない操作は赤で表示する
+  function confirmDialog(message, opts) {
+    opts = opts || {};
+    return new Promise(function(resolve) {
+      var danger = opts.danger !== false && /削除|リセット/.test(message);
+      var overlay = document.createElement('div');
+      overlay.className = 'cd-overlay';
+      overlay.setAttribute('role', 'alertdialog');
+      overlay.setAttribute('aria-modal', 'true');
+      overlay.innerHTML =
+        '<div class="cd-box' + (danger ? ' danger' : '') + '">' +
+          '<div class="cd-icon" aria-hidden="true">' + (danger ? '!' : '?') + '</div>' +
+          '<div class="cd-msg">' + esc(message) + '</div>' +
+          '<div class="cd-foot">' +
+            '<button type="button" class="cd-cancel">キャンセル</button>' +
+            '<button type="button" class="cd-ok">' + esc(opts.okLabel || (danger ? (/リセット/.test(message) ? 'リセットする' : '削除する') : 'OK')) + '</button>' +
+          '</div>' +
+        '</div>';
+      var done = false;
+      var close = function(result) {
+        if (done) return;
+        done = true;
+        document.removeEventListener('keydown', onKey, true);
+        overlay.classList.add('closing');
+        setTimeout(function() { if (overlay.parentNode) overlay.parentNode.removeChild(overlay); }, 150);
+        resolve(result);
+      };
+      var onKey = function(e) {
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(false); }
+      };
+      overlay.addEventListener('click', function(e) { if (e.target === overlay) close(false); });
+      overlay.querySelector('.cd-cancel').addEventListener('click', function() { close(false); });
+      overlay.querySelector('.cd-ok').addEventListener('click', function() { close(true); });
+      document.addEventListener('keydown', onKey, true);
+      document.body.appendChild(overlay);
+      // 取り消せない操作は、誤って Enter で実行しないよう「キャンセル」にフォーカスする
+      overlay.querySelector(danger ? '.cd-cancel' : '.cd-ok').focus();
+    });
+  }
+
   async function showDashboard() {
     document.getElementById('loginArea').style.display = 'none';
     document.getElementById('dashContent').style.display = 'block';
@@ -1069,17 +1128,18 @@
     var logoutBtn = document.querySelector('.logout');
     if (logoutBtn && user) logoutBtn.title = user;
     await acquireApiToken();
-    loadSurveys();
+    await loadSurveys();
+    renderSurveyList();   // 最初はアンケート管理タブを開く
   }
   function doLogout() { msalLogout(); }
 
   function switchTab(name) {
+    var tabBtn = document.querySelector('[onclick="switchTab(\'' + name + '\')"]');
+    if (tabBtn && tabBtn.disabled) return;
     document.querySelectorAll('.tab-btn').forEach(function(b) { b.classList.remove('active'); });
     document.querySelectorAll('.tab-content').forEach(function(c) { c.classList.remove('active'); });
     document.querySelector('[onclick="switchTab(\'' + name + '\')"]').classList.add('active');
     document.getElementById('tab-' + name).classList.add('active');
-    if (name === 'email') initEmailTab();
-    if (name === 'emaillog') initEmailLogTab();
     if (name === 'email') initEmailTab();
     if (name === 'emaillog') initEmailLogTab();
     if (name === 'surveys') renderSurveyList();
@@ -1104,8 +1164,13 @@
 
   function onSurveyChange() {
     var id = document.getElementById('surveySelect').value;
+    // 回答データ・アンケート設定は、アンケートを選ぶまで押せない
+    document.querySelectorAll('.tab-btn.needs-survey').forEach(function(b) { b.disabled = !id; });
     if (!id) {
       currentSurvey = null;
+      // 開いていたタブが使えなくなった場合は、アンケート管理に戻す
+      var activeBtn = document.querySelector('.tab-btn.active');
+      if (activeBtn && activeBtn.disabled) switchTab('surveys');
       document.getElementById('noSurveyMsg').style.display = '';
       document.getElementById('responseContent').style.display = 'none';
       document.getElementById('noSurveyMsg2').style.display = '';
@@ -1296,8 +1361,8 @@
     renderQuestions();
   }
 
-  function removeQuestion(index) {
-    if (!confirm('この質問を削除しますか？')) return;
+  async function removeQuestion(index) {
+    if (!await confirmDialog('この質問を削除しますか？')) return;
     currentSurvey.questions.splice(index, 1);
     renderQuestions();
   }
@@ -1641,7 +1706,7 @@
 
   async function duplicateSurvey(id) {
     var src = allSurveys.find(function(s) { return s.id === id; });
-    if (!src || !confirm('「' + src.title + '」を複製しますか？')) return;
+    if (!src || !await confirmDialog('「' + src.title + '」を複製しますか？')) return;
     try {
       var res = await apiFetch(BASE_URL + '/api/surveys', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tenant: TENANT, title: src.title + '（コピー）', description: src.description || '', questions: src.questions || [], active: false }) });
       if (res.ok) { await loadSurveys(); renderSurveyList(); alert('複製しました！（非公開で作成されました）'); }
@@ -1661,7 +1726,7 @@
   }
 
   async function deleteSurvey(id) {
-    if (!confirm('このアンケートを削除しますか？回答データは残ります。')) return;
+    if (!await confirmDialog('このアンケートを削除しますか？回答データは残ります。')) return;
     try {
       var res = await apiFetch(BASE_URL + '/api/surveys?id=' + id + '&tenant=' + TENANT, { method: 'DELETE' });
       if (res.ok) {
@@ -1712,7 +1777,7 @@
   }
 
   async function clearPeriod() {
-    if (!confirm('期間設定を削除しますか？')) return;
+    if (!await confirmDialog('期間設定を削除しますか？')) return;
     document.getElementById('startDateInput').value = '';
     document.getElementById('endDateInput').value = '';
     await savePeriod();
@@ -1817,7 +1882,7 @@
   }
 
   async function deleteResponse(id) {
-    if (!confirm('この回答を削除しますか？')) return;
+    if (!await confirmDialog('この回答を削除しますか？')) return;
     try {
       var res = await apiFetch(BASE_URL + '/api/response?id=' + id + '&tenant=' + TENANT, { method: 'DELETE' });
       if (res.ok) {
@@ -2130,7 +2195,7 @@
   }
 
   async function resetDesignSettings() {
-    if (!currentSurvey || !confirm('このアンケートの個別デザイン設定をリセットしますか？テナント共通設定が使われます。')) return;
+    if (!currentSurvey || !await confirmDialog('このアンケートの個別デザイン設定をリセットしますか？テナント共通設定が使われます。')) return;
     try {
       var res = await apiFetch(BASE_URL + '/api/tenantsettings', {
         method: 'POST',
@@ -2558,7 +2623,7 @@
   }
 
   async function deleteScheduledMail(id) {
-    if (!confirm('この予約を削除しますか？')) return;
+    if (!await confirmDialog('この予約を削除しますか？')) return;
     try {
       var res = await apiFetch(BASE_URL + '/api/bulkmail/' + id, { method: 'DELETE' });
       if (res.ok) { openScheduledMails(); }
@@ -2686,7 +2751,7 @@
         if (newVal !== oldVal) changed[qid] = newVal;
       });
       if (Object.keys(changed).length === 0) { alert('変更はありません'); return; }
-      if (!confirm(Object.keys(changed).length + '項目を修正します。よろしいですか？')) return;
+      if (!await confirmDialog(Object.keys(changed).length + '項目を修正します。よろしいですか？')) return;
       var btn = document.getElementById('saveEditBtn');
       btn.disabled = true; btn.textContent = '保存中...';
       try {
@@ -2813,7 +2878,7 @@
     }
 
     async function deleteFile(blobName) {
-      if (!confirm('このファイルを削除しますか？')) return;
+      if (!await confirmDialog('このファイルを削除しますか？')) return;
       try {
         var res = await apiFetch(BASE_URL + '/api/filedelete?blobName=' + encodeURIComponent(blobName), { method: 'DELETE' });
         if (!res.ok) throw new Error('削除失敗');
