@@ -1800,7 +1800,9 @@ app.http('msalauth', {
                 userEmail,
                 createdAt: new Date().toISOString()
             }).catch(() => {});
-            return { status: 200, headers: SECURITY_HEADERS, jsonBody: { token } };
+            // portal: ポータルに入れる人か（各画面にポータルへ戻るリンクを出すかの判定に使う）
+            const portal = ALLOWED_GROUPS.portal.some(g => userGroups.includes(g));
+            return { status: 200, headers: SECURITY_HEADERS, jsonBody: { token, portal } };
         } catch (e) {
             return { status: 500, headers: SECURITY_HEADERS, jsonBody: { error: e.message } };
         }

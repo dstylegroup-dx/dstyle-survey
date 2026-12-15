@@ -386,6 +386,7 @@
     </div>
     <div class="topbar-right">
       <span class="user-badge" id="userBadge">ログイン中</span>
+      <a id="portalLink" href="/" class="btn-logout" style="display:none;text-decoration:none" title="DStyle DX フォーム管理ポータルに戻る">🏠 ポータル</a>
       <button class="btn-logout" onclick="doLogout()">ログアウト</button>
     </div>
   </div>
@@ -657,6 +658,8 @@ async function checkAccessAndShow() {
     hideLoading();
     showMain();
     await getAdminToken();
+    const portalLink = document.getElementById('portalLink');
+    if (portalLink && sessionStorage.getItem('portalAccess')) portalLink.style.display = '';
     await loadContestList();
   } catch (e) { showLoginError('権限の確認中にエラーが発生しました。再度ログインしてください。'); showLogin(); }
 }
@@ -684,6 +687,8 @@ async function getAdminToken() {
       const data = await res.json();
       adminToken = data.token;
       sessionStorage.setItem('adminToken', adminToken);
+      // ポータルに入れる人（事業部のメンバー）にだけ、ポータルへ戻るリンクを出す
+      sessionStorage.setItem('portalAccess', data.portal ? '1' : '');
     } else {
       const err = await res.json();
       throw new Error(err.error || 'トークン取得失敗');

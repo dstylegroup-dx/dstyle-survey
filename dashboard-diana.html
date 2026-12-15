@@ -22,6 +22,7 @@
     .topbar h1 { font-size: 18px; white-space: nowrap; }
     .topbar-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
     .topbar .logout { background: rgba(255,255,255,0.2); border: none; color: white; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 14px; white-space: nowrap; }
+    .topbar .portal-link { background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.4); color: white; padding: 8px 14px; border-radius: 6px; font-size: 13px; font-weight: bold; text-decoration: none; white-space: nowrap; }
     .main { padding: 24px; max-width: 1200px; margin: 0 auto; }
     .tabs { display: flex; gap: 4px; margin-bottom: 24px; border-bottom: 2px solid #ddd; flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
     .tabs::-webkit-scrollbar { display: none; }
@@ -292,6 +293,7 @@
     <div class="topbar-right">
       <a href="/diana-contest-viewer" target="_blank" style="background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.4);color:white;padding:8px 14px;border-radius:6px;font-size:13px;font-weight:bold;text-decoration:none;white-space:nowrap;">🏆 アワード閲覧</a>
       <a href="/chief-contest" target="_blank" title="サロン別の応募状況を確認します（社員としてログインしてください）" style="background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.4);color:white;padding:8px 14px;border-radius:6px;font-size:13px;font-weight:bold;text-decoration:none;white-space:nowrap;">👑 サロン別確認</a>
+      <a id="portalLink" href="/" class="portal-link" style="display:none" title="DStyle DX フォーム管理ポータルに戻る">🏠 ポータル</a>
       <button class="logout" onclick="doLogout()">ログアウト</button>
     </div>
   </div>
@@ -1047,6 +1049,9 @@
       if (res.ok) {
         var data = await res.json();
         sessionStorage.setItem('adminToken', data.token);
+        // ポータルに入れる人（事業部のメンバー）にだけ、ポータルへ戻るリンクを出す
+        sessionStorage.setItem('portalAccess', data.portal ? '1' : '');
+        showPortalLink();
       }
     } catch(e) {
       console.warn('token取得失敗:', e);
@@ -1112,6 +1117,10 @@
     await acquireApiToken();
     await loadSurveys();
     goHome();   // 最初はアンケート一覧を開く
+  }
+  function showPortalLink() {
+    var el = document.getElementById('portalLink');
+    if (el) el.style.display = sessionStorage.getItem('portalAccess') ? '' : 'none';
   }
   function doLogout() { msalLogout(); }
 

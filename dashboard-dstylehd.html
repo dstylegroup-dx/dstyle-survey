@@ -25,6 +25,7 @@
     .topbar-select-wrap::after { content: '▽'; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #666; font-size: 10px; pointer-events: none; }
     .topbar select { padding: 8px 28px 8px 12px; border-radius: 6px; border: none; font-size: 14px; background: rgba(255,255,255,0.9); color: #333; min-width: 200px; -webkit-appearance: none; appearance: none; }
     .topbar .logout { background: rgba(255,255,255,0.2); border: none; color: white; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 14px; white-space: nowrap; }
+    .topbar .portal-link { background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.4); color: white; padding: 8px 14px; border-radius: 6px; font-size: 13px; font-weight: bold; text-decoration: none; white-space: nowrap; }
     .main { padding: 24px; max-width: 1200px; margin: 0 auto; }
     .tabs { display: flex; gap: 4px; margin-bottom: 24px; border-bottom: 2px solid #ddd; flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
     .tabs::-webkit-scrollbar { display: none; }
@@ -273,6 +274,7 @@
       <div class="topbar-select-wrap"><select id="surveySelect" onchange="onSurveyChange()">
         <option value="">アンケートを選択...</option>
       </select></div>
+      <a id="portalLink" href="/" class="portal-link" style="display:none" title="DStyle DX フォーム管理ポータルに戻る">🏠 ポータル</a>
       <button class="logout" onclick="doLogout()">ログアウト</button>
     </div>
   </div>
@@ -932,6 +934,9 @@
       if (res.ok) {
         var data = await res.json();
         sessionStorage.setItem('adminToken', data.token);
+        // ポータルに入れる人（事業部のメンバー）にだけ、ポータルへ戻るリンクを出す
+        sessionStorage.setItem('portalAccess', data.portal ? '1' : '');
+        showPortalLink();
       }
     } catch(e) {
       console.warn('token取得失敗:', e);
@@ -952,6 +957,10 @@
     document.getElementById('dashContent').style.display = 'block';
     await acquireApiToken();
     loadSurveys();
+  }
+  function showPortalLink() {
+    var el = document.getElementById('portalLink');
+    if (el) el.style.display = sessionStorage.getItem('portalAccess') ? '' : 'none';
   }
   function doLogout() { msalLogout(); }
 
