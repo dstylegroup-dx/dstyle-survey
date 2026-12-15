@@ -676,8 +676,29 @@ input[type="number"]::-webkit-inner-spin-button,
         if (v !== el.value) el.value = v;
       };
       el.addEventListener('compositionstart', function() { composing = true; });
-      el.addEventListener('compositionend', function() { composing = false; normalize(); });
-      el.addEventListener('input', function() { if (!composing) normalize(); });
+      var section = document.getElementById('section_' + q.id);
+      var isValid = function() { return new RegExp('^[0-9]{' + DIANA_CODE_LEN + '}$').test(el.value); };
+      var showError = function(on) {
+        if (!section) return;
+        section.classList.toggle('field-error', on);
+        section.classList.toggle('code-format-error', on);
+      };
+      // エラー表示中に直したら、その場で消す
+      // 桁数のエラーは10桁になったとき、必須のエラーは入力が始まったときに消す
+      var clearIfFixed = function() {
+        if (!section || !section.classList.contains('field-error')) return;
+        var fixed = section.classList.contains('code-format-error')
+          ? (isValid() || (!el.value && !q.required))
+          : !!el.value;
+        if (fixed) showError(false);
+      };
+      el.addEventListener('compositionend', function() { composing = false; normalize(); clearIfFixed(); });
+      el.addEventListener('input', function() { if (!composing) { normalize(); clearIfFixed(); } });
+      // 欄から離れたときに確認する（空欄のときは出さない。必須の確認は送信時に行う）
+      el.addEventListener('blur', function() {
+        normalize();
+        if (el.value) showError(!isValid());
+      });
     });
 
     // 長文の文字数カウント
