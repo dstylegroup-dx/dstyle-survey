@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ダイアナゴールデンプロポーションアワード 閲覧ページ</title>
+  <title>ダイアナゴールデンプロポーションアワード 応募一覧（本部用）</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏆</text></svg>">
   <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.38.3/lib/msal-browser.min.js"></script>
   <style>
@@ -53,6 +53,8 @@
     .user-badge { background: rgba(255,255,255,0.2); padding: 4px 12px; border-radius: 20px; font-size: 12px; }
     .btn-logout { background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3); color: white; padding: 6px 14px; border-radius: 6px; font-size: 13px; cursor: pointer; }
     .btn-logout:hover { background: rgba(255,255,255,0.25); }
+    .btn-portal { background: transparent; border: 1px solid rgba(255,255,255,.5); color: white; padding: 6px 14px; border-radius: 6px; font-size: 13px; cursor: pointer; margin-right: 8px; }
+    .btn-portal:hover { background: rgba(255,255,255,0.12); }
 
     .main { padding: 24px; max-width: 1300px; margin: 0 auto; }
 
@@ -108,13 +110,6 @@
     .btn-secondary { background: #f5f5f5; color: #666; border: 1px solid #ddd; }
     .btn-secondary:hover { background: #eee; }
     .ml-auto { margin-left: auto; }
-    .db-status { display: flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: bold; }
-    .db-status.connected { background: #e8f5e9; color: #2e7d32; }
-    .db-status.disconnected { background: #fff3e0; color: #e65100; }
-    .db-dot { width: 7px; height: 7px; border-radius: 50%; }
-    .db-status.connected .db-dot { background: #4caf50; }
-    .db-status.disconnected .db-dot { background: #ff9800; animation: pulse 1.5s infinite; }
-    @keyframes pulse { 0%,100%{opacity:1}50%{opacity:0.3} }
 
     /* 応募者グリッド */
     .applicant-grid {
@@ -147,12 +142,12 @@
     .card-row:last-child { border-bottom: none; }
     .card-row .key { color: #888; font-size: 12px; }
     .card-row .val { font-weight: bold; color: #333; font-family: monospace; }
-    .card-footer { background: #fdf8fb; padding: 10px 16px; display: flex; justify-content: space-between; align-items: center; }
+    .card-footer { background: #fdf8fb; padding: 10px 16px; display: flex; justify-content: flex-start; flex-wrap: wrap; gap: 6px; align-items: center; }
     .card-date { font-size: 11px; color: #aaa; }
-    .card-arrow { color: #7B4F6E; font-size: 18px; }
+    .card-arrow { color: #7B4F6E; font-size: 18px; margin-left: auto; }
     .has-measure { border-left: 4px solid #27ae60; }
     .measure-chip { background: #e8f5e9; color: #2e7d32; border-radius: 10px; padding: 2px 8px; font-size: 11px; font-weight: bold; }
-    .no-measure-chip { background: #fff3e0; color: #e65100; border-radius: 10px; padding: 2px 8px; font-size: 11px; }
+    .no-measure-chip { background: #f2f2f2; color: #666; border-radius: 10px; padding: 2px 8px; font-size: 11px; }
 
     /* 画像サムネイル */
     .img-thumb-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
@@ -366,7 +361,7 @@
 <div id="loginScreen">
   <div class="login-box">
     <div class="login-logo">🏆</div>
-    <h1>ダイアナゴールデンプロポーションアワード<br>閲覧ページ</h1>
+    <h1>ダイアナゴールデンプロポーションアワード<br>応募一覧（本部用）</h1>
     <p>Microsoftアカウントでログインしてください。<br>アクセスには所定のグループ権限が必要です。</p>
     <button class="btn-ms" id="loginBtn" onclick="doLogin()" disabled style="opacity:0.6;cursor:not-allowed;">
       <svg width="20" height="20" viewBox="0 0 21 21" fill="none"><rect width="10" height="10" fill="#F25022"/><rect x="11" width="10" height="10" fill="#7FBA00"/><rect y="11" width="10" height="10" fill="#00A4EF"/><rect x="11" y="11" width="10" height="10" fill="#FFB900"/></svg>
@@ -382,11 +377,11 @@
   <div class="topbar">
     <div class="topbar-left">
       <span>🏆</span>
-      <h1>ダイアナゴールデンプロポーションアワード 閲覧ページ</h1>
+      <h1>ダイアナゴールデンプロポーションアワード 応募一覧（本部用）</h1>
     </div>
     <div class="topbar-right">
       <span class="user-badge" id="userBadge">ログイン中</span>
-      <a id="portalLink" href="/" class="btn-logout" style="display:none;text-decoration:none" title="DStyle DX フォーム管理ポータルに戻る">🏠 ポータル</a>
+      <a id="portalLink" href="/" class="btn-portal" style="display:none;text-decoration:none" title="DStyle DX フォーム管理ポータルに戻る">🏠 ポータル</a>
       <button class="btn-logout" onclick="doLogout()">ログアウト</button>
     </div>
   </div>
@@ -404,10 +399,10 @@
       </div>
       <span class="contest-badge" id="contestBadge" style="display:none"></span>
       <div class="ml-auto" style="display:flex;gap:8px;">
-        <button class="btn btn-light" onclick="toggleLayout()" id="layoutBtn" style="display:none" title="カード表示と一覧表示を切り替え">▤ 表示切替</button>
+        <button class="btn btn-light" onclick="toggleLayout()" id="layoutBtn" style="display:none" title="カード表示と一覧表示を切り替え">▤ 一覧で表示する</button>
         <button class="btn btn-light" onclick="printList()" id="printBtn" style="display:none">🖨️ 印刷</button>
-        <button class="btn btn-success" onclick="downloadCSV()" id="csvBtn" style="display:none">📥 CSV出力</button>
-        <button class="btn btn-primary" onclick="loadResponses()" id="refreshBtn" style="display:none">🔄 更新</button>
+        <button class="btn btn-light" onclick="downloadCSV()" id="csvBtn" style="display:none">📥 CSVダウンロード</button>
+        <button class="btn btn-light" onclick="loadResponses()" id="refreshBtn" style="display:none">🔄 再読み込み</button>
       </div>
     </div>
 
@@ -427,29 +422,24 @@
           <div class="sub">名</div>
         </div>
         <div class="summary-card" id="completeCard" style="display:none">
-          <div class="lbl">両方提出済</div>
+          <div class="lbl">両方提出済み</div>
           <div class="val" id="countComplete" style="color:#2e7d32;">0</div>
           <div class="sub">名</div>
         </div>
         <div class="summary-card" id="pendingCard" style="display:none">
-          <div class="lbl">片側のみ</div>
+          <div class="lbl">提出待ち</div>
           <div class="val" id="countPending" style="color:#e65100;">0</div>
           <div class="sub" id="countPendingSub">-</div>
         </div>
         <div class="summary-card" id="unkeyedCard" style="display:none">
-          <div class="lbl">⚠️ 照合キーなし</div>
+          <div class="lbl">⚠️ ダイアナコード未入力</div>
           <div class="val" id="countUnkeyed" style="color:#b71c1c;">0</div>
           <div class="sub">要確認</div>
         </div>
         <div class="summary-card">
           <div class="lbl">最終更新</div>
           <div class="val" style="font-size:16px;" id="lastUpdated">-</div>
-          <div class="sub">自動取得</div>
-        </div>
-        <div class="summary-card" style="display:flex;align-items:center;">
-          <div id="dbStatus" class="db-status connected">
-            <div class="db-dot"></div>採寸DB 接続済
-          </div>
+          <div class="sub">再読み込みで更新</div>
         </div>
       </div>
 
@@ -478,10 +468,10 @@
           <span id="statusFilterWrap" style="display:none">
             <select class="search-select" id="filterStatus" onchange="applyFilter()">
               <option value="">提出状況（すべて）</option>
-              <option value="complete">両方提出済</option>
-              <option value="member_only">チーフ未提出</option>
-              <option value="chief_only">メンバー未提出</option>
-              <option value="unkeyed">照合キーなし</option>
+              <option value="complete">両方提出済み</option>
+              <option value="member_only">⏳ チーフの提出待ち</option>
+              <option value="chief_only">⏳ メンバーの提出待ち</option>
+              <option value="unkeyed">⚠️ ダイアナコード未入力</option>
             </select>
           </span>
           <button class="btn btn-secondary" onclick="clearSearch()">クリア</button>
@@ -510,7 +500,7 @@
         <div class="modal-kana" id="modalKana"></div>
       </div>
       <button class="modal-csv-btn" onclick="printDetail()" title="この応募者の詳細を印刷">🖨️ 印刷</button>
-      <button class="modal-csv-btn" onclick="downloadSingleCSV()" title="この応募者のデータをCSVでダウンロード">📥 CSV</button>
+      <button class="modal-csv-btn" onclick="downloadSingleCSV()" title="この応募者のデータをCSVでダウンロード">📥 CSVダウンロード</button>
       <button class="modal-close" onclick="closeModal()">✕</button>
     </div>
     <div class="modal-body" id="modalBody"></div>
@@ -565,10 +555,10 @@ let contestGroups = [];   // [{ groupId, title, surveys: [...] }]
 
 // 提出状況の表示定義
 const STATUS_META = {
-  complete:    { label: '両方提出済',     icon: '✅', color: '#2e7d32', bg: '#eafaf0', bd: '#b7e4c7' },
-  member_only: { label: 'チーフ未提出',   icon: '👤', color: '#e65100', bg: '#fff5e6', bd: '#ffcc80' },
-  chief_only:  { label: 'メンバー未提出', icon: '👑', color: '#0d47a1', bg: '#e8f1fc', bd: '#a9c9f0' },
-  unkeyed:     { label: '照合キーなし',   icon: '⚠️', color: '#b71c1c', bg: '#fdeceb', bd: '#f5b7b1' },
+  complete:    { label: '両方提出済み',   icon: '✅', color: '#2e7d32', bg: '#eafaf0', bd: '#b7e4c7' },
+  member_only: { label: 'チーフの提出待ち', icon: '⏳', color: '#e65100', bg: '#fff5e6', bd: '#ffcc80' },
+  chief_only:  { label: 'メンバーの提出待ち', icon: '⏳', color: '#0d47a1', bg: '#e8f1fc', bd: '#a9c9f0' },
+  unkeyed:     { label: 'ダイアナコード未入力', icon: '⚠️', color: '#b71c1c', bg: '#fdeceb', bd: '#f5b7b1' },
   single:      { label: '', icon: '', color: '', bg: '', bd: '' }
 };
 
@@ -887,7 +877,7 @@ function mergeContestResponses(parts) {
 async function loadResponses() {
   if (!currentContest) return;
   const btn = document.getElementById('refreshBtn');
-  btn.textContent = '⏳ 読込中...';
+  btn.textContent = '⏳ 読み込み中...';
   btn.disabled = true;
   try {
     const headers = adminToken ? { 'x-admin-token': adminToken } : {};
@@ -939,7 +929,7 @@ async function loadResponses() {
       renderGrid();
     });
   } catch (e) { showError('データ取得に失敗しました: ' + e.message); }
-  btn.textContent = '🔄 更新';
+  btn.textContent = '🔄 再読み込み';
   btn.disabled = false;
 }
 
@@ -1370,10 +1360,10 @@ async function renderGrid() {
     const name    = esc(getAnswerByKey(r, ['応募者氏名', '氏名', '名前', 'お名前']) || '（氏名なし）');
     const kana    = esc(getKana(r).value);
     const salonObj = getSalonCode(r);
-    const salon   = esc(salonObj.value) + (salonObj.fromDb ? '<span style="font-size:10px;color:#aaa;margin-left:4px;">DB</span>' : '');
+    const salon   = esc(salonObj.value) + (salonObj.fromDb ? '<span style="font-size:10px;color:#aaa;margin-left:4px;">（会員情報）</span>' : '');
     const diana   = esc(getAnswerByKey(r, ['応募者 ダイアナコード', 'ダイアナコード']));
     const bdayObj = getBirthday(r);
-    const bday    = esc(bdayObj.value) + (bdayObj.fromDb ? '<span style="font-size:10px;color:#aaa;margin-left:4px;">DB</span>' : '');
+    const bday    = esc(bdayObj.value) + (bdayObj.fromDb ? '<span style="font-size:10px;color:#aaa;margin-left:4px;">（会員情報）</span>' : '');
     const date    = r.createdAt ? new Date(r.createdAt).toLocaleDateString('ja-JP') : '-';
     const imgs    = await getImageUrls(r);
     const hasMeasure = r.measure && r.measure.diag_dt;
@@ -1402,8 +1392,8 @@ async function renderGrid() {
         ${statusChip(r)}
         ${r.measure ? (String(r.measure.gp_club_type) === '001'
             ? '<span class="status-chip" style="background:#eafaf0;border:1px solid #b7e4c7;color:#2e7d32;">✅ GP倶楽部</span>'
-            : '<span class="status-chip" style="background:#fff3e0;border:1px solid #ffcc80;color:#e65100;">GP倶楽部なし</span>') : ''}
-        <span>${hasCustomer ? '<span class="measure-chip">✅ DB照合済</span>' : '<span class="no-measure-chip">📋 DB照合なし</span>'}</span>
+            : '<span class="status-chip" style="background:#f2f2f2;border:1px solid #ddd;color:#666;">GP倶楽部なし</span>') : ''}
+        <span>${hasCustomer ? '<span class="measure-chip">✅ 会員情報と照合済み</span>' : '<span class="no-measure-chip">会員情報なし</span>'}</span>
         <span class="card-arrow">›</span>
       </div>
     </div>`);
@@ -1458,7 +1448,7 @@ function updateSummary() {
   show('statusFilterWrap', isMerged);
   set('countComplete', complete);
   set('countPending', memberOnly + chiefOnly);
-  set('countPendingSub', 'チーフ未' + memberOnly + ' / メンバー未' + chiefOnly);
+  set('countPendingSub', 'チーフ待ち ' + memberOnly + '名・メンバー待ち ' + chiefOnly + '名');
   set('countUnkeyed', unkeyed);
 }
 
@@ -1488,7 +1478,7 @@ async function fetchMeasureData(idx) {
   const customerSection = document.querySelector('#modalBody .detail-section:nth-child(2) .detail-section-body');
   const measureSection  = document.querySelector('#modalBody .detail-section:nth-child(3) .detail-section-body');
   if (currentDetailIndex === idx) {
-    if (customerSection) customerSection.innerHTML = '<div style="text-align:center;padding:20px;color:#888;">⏳ DB照合中...</div>';
+    if (customerSection) customerSection.innerHTML = '<div style="text-align:center;padding:20px;color:#888;">⏳ 会員情報を照合中...</div>';
     if (measureSection)  measureSection.innerHTML  = '<div style="text-align:center;padding:20px;color:#888;">⏳ 採寸データ取得中...</div>';
   }
 
@@ -1523,14 +1513,14 @@ async function fetchMeasureData(idx) {
       } else {
         // 504等のエラー → リトライ
         if (attempt < MAX_RETRY) {
-          if (currentDetailIndex === idx && customerSection) customerSection.innerHTML = `<div style="text-align:center;padding:20px;color:#888;">⏳ DB照合中... (再試行 ${attempt}/${MAX_RETRY})</div>`;
+          if (currentDetailIndex === idx && customerSection) customerSection.innerHTML = `<div style="text-align:center;padding:20px;color:#888;">⏳ 会員情報を照合中... (再試行 ${attempt}/${MAX_RETRY})</div>`;
           await new Promise(resolve => setTimeout(resolve, RETRY_DELAY_MS));
         }
       }
     } catch (e) {
       // タイムアウト等 → リトライ
       if (attempt < MAX_RETRY) {
-        if (currentDetailIndex === idx && customerSection) customerSection.innerHTML = `<div style="text-align:center;padding:20px;color:#888;">⏳ DB照合中... (再試行 ${attempt}/${MAX_RETRY})</div>`;
+        if (currentDetailIndex === idx && customerSection) customerSection.innerHTML = `<div style="text-align:center;padding:20px;color:#888;">⏳ 会員情報を照合中... (再試行 ${attempt}/${MAX_RETRY})</div>`;
         await new Promise(resolve => setTimeout(resolve, RETRY_DELAY_MS));
       }
     }
@@ -1571,7 +1561,7 @@ async function renderModal() {
       <div class="answer-grid-short">
         ${shortEntries.map(e => `
           <div class="answer-item-short"${e.mismatch ? ' style="border:1.5px solid #ffcc80;background:#fff8e6;"' : ''}>
-            <div class="answer-lbl">${esc(e.key)}${e.mismatch ? ' <span style="color:#e65100;">⚠️ 相違</span>' : ''}</div>
+            <div class="answer-lbl">${esc(e.key)}${e.mismatch ? ' <span style="color:#e65100;">⚠️ メンバーの回答と違います</span>' : ''}</div>
             <div class="answer-val">${e.value ? esc(e.value) : '<span style="color:#c8c8c8">未入力</span>'}</div>
           </div>`).join('')}
       </div>` : '') +
@@ -1579,7 +1569,7 @@ async function renderModal() {
       <div class="answer-grid-long">
         ${longEntries.map(e => `
           <div class="answer-item"${e.mismatch ? ' style="border:1.5px solid #ffcc80;background:#fff8e6;"' : ''}>
-            <div class="answer-lbl">${esc(e.key)}${e.mismatch ? ' <span style="color:#e65100;">⚠️ メンバー回答と相違</span>' : ''}</div>
+            <div class="answer-lbl">${esc(e.key)}${e.mismatch ? ' <span style="color:#e65100;">⚠️ メンバーの回答と違います</span>' : ''}</div>
             <div class="answer-val">${e.value ? esc(e.value) : '<span style="color:#c8c8c8">未入力</span>'}</div>
           </div>`).join('')}
       </div>` : '');
@@ -1587,8 +1577,8 @@ async function renderModal() {
   // customer_master情報セクション
   const customerHtml = m && m.salon_code ? `
     <div class="measure-grid">
-      ${mBlock('氏名（DB）', m.name_kanji || null, '')}
-      ${mBlock('氏名カナ（DB）', m.name_kana || null, '')}
+      ${mBlock('氏名（会員情報）', m.name_kanji || null, '')}
+      ${mBlock('氏名カナ（会員情報）', m.name_kana || null, '')}
       ${mBlock('サロンコード', m.salon_code || null, '')}
       ${mBlock('サロン名', m.salon_name || null, '')}
       ${mBlock('ダイアナコード', m.dia_cd || null, '')}
@@ -1599,10 +1589,10 @@ async function renderModal() {
       ${mBlock('ダイアナ歴', m.diana_years !== null && m.diana_years !== undefined ? m.diana_years + '年' : null, '')}
       ${mBlock('初回診断日', m.first_diagnosis_date ? fmtDate(m.first_diagnosis_date) : null, '')}
       ${mBlock('ボディチェック総回数', m.total_body_check || null, '回')}
-      ${mBlock('最終BC日', m.last_body_check_date ? fmtDate(m.last_body_check_date) : null, '')}
+      ${mBlock('最終ボディチェック日', m.last_body_check_date ? fmtDate(m.last_body_check_date) : null, '')}
       ${mBlock('GP倶楽部', String(m.gp_club_type) === '001' ? 'あり' : 'なし', '')}
     </div>
-  ` : '<div style="text-align:center;padding:12px;color:#aaa;font-size:13px;">DB照合データなし</div>';
+  ` : '<div style="text-align:center;padding:12px;color:#aaa;font-size:13px;">会員情報なし</div>';
 
   // 採寸データ（初回・現在・変化・理想値の表）
   const hasBodyCheck = m && m.first_check_date;
@@ -1631,7 +1621,7 @@ async function renderModal() {
       : '<div style="display:flex;align-items:flex-start;gap:12px;background:#f3f0ff;border:1.5px solid #9c8fd4;border-radius:10px;padding:16px 18px;">' +
           '<span style="font-size:28px;flex-shrink:0;">🔗</span>' +
           '<div><div style="font-weight:bold;color:#4527a0;font-size:15px;margin-bottom:6px;">採寸データ 未接続</div>' +
-          '<div style="font-size:13px;color:#5e35b1;line-height:1.8;">PostgreSQL接続設定後にダイアナコードと照合して自動表示されます。</div></div></div>'
+          '<div style="font-size:13px;color:#5e35b1;line-height:1.8;">会員情報を取得できませんでした。</div></div></div>'
     ) + '</div>';
 
   // 理想値（採寸テーブルに統合済み）
@@ -1650,7 +1640,7 @@ async function renderModal() {
             <div class="img-gallery-label">${safeLabel}</div>
             <div class="img-action-row">
               <button class="img-action-btn" onclick="event.stopPropagation();openLightbox('${safeUrl}')">🔍 拡大</button>
-              <button class="img-action-btn" onclick="event.stopPropagation();downloadImage('${safeBlobName}','${safeLabel}')">⬇️ DL</button>
+              <button class="img-action-btn" onclick="event.stopPropagation();downloadImage('${safeBlobName}','${safeLabel}')">📥 ダウンロード</button>
             </div>
           </div>
         </div>`;
@@ -1665,7 +1655,7 @@ async function renderModal() {
         <div class="img-gallery-overlay">
           <div class="img-gallery-label">${safeLabel}</div>
           <div class="img-action-row">
-            <button class="img-action-btn" onclick="event.stopPropagation();downloadImage('${safeBlobName}','${safeLabel}')">⬇️ DL</button>
+            <button class="img-action-btn" onclick="event.stopPropagation();downloadImage('${safeBlobName}','${safeLabel}')">📥 ダウンロード</button>
           </div>
         </div>
       </div>`;
@@ -1699,11 +1689,11 @@ async function renderModal() {
       <div class="detail-section-body">${formStatusHtml(r)}${applicantEditHtml(r)}<div class="answer-grid">${answerHtml}</div></div>
     </div>
     <div class="detail-section">
-      <div class="detail-section-header">👤 会員情報（DBから取得）</div>
+      <div class="detail-section-header">👤 会員情報</div>
       <div class="detail-section-body">${customerHtml}</div>
     </div>
     <div class="detail-section">
-      <div class="detail-section-header">📐 初回採寸データ（DB自動取得）</div>
+      <div class="detail-section-header">📐 採寸データ（初回と現在）</div>
       <div class="detail-section-body">${measureHtml}</div>
     </div>
     ${galleryHtml}
@@ -1854,7 +1844,7 @@ function applicantEditHtml(r) {
     </div>
     <div id="applicantEditForm" style="display:none;background:#faf5f9;border:1.5px solid #d8c0d0;border-radius:10px;padding:14px 16px;margin-bottom:14px;">
       <div style="font-size:12px;color:#7B4F6E;margin-bottom:10px;">
-        正しい氏名（漢字またはカナ）とダイアナコードを入力してください。会員DBの登録内容と一致した場合だけ保存します。<br>
+        正しい氏名（漢字またはカナ）とダイアナコードを入力してください。会員情報の登録内容と一致した場合だけ保存します。<br>
         出場区分は照合せず、選んだ値で保存します。
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;">
@@ -1913,9 +1903,9 @@ async function saveApplicantEdit() {
 
   const messages = {
     notfound:    '該当する会員が見つかりません。\nダイアナコードを確認してください。',
-    mismatch:    '該当する会員が見つかりません。\n氏名とダイアナコードの組み合わせが会員DBの登録内容と一致しません。',
+    mismatch:    '該当する会員が見つかりません。\n氏名とダイアナコードの組み合わせが会員情報の登録内容と一致しません。',
     invalid:     '氏名とダイアナコード（数字4〜12桁）を正しく入力し、出場区分は選択肢から選んでください。',
-    unavailable: '会員DBに接続できないため、照合できません。'
+    unavailable: '会員情報を取得できないため、照合できません。'
   };
   if (data.status !== 'ok') {
     alert(messages[data.status] || '照合できませんでした。');
@@ -2120,7 +2110,7 @@ function downloadCSV() {
 function toggleLayout() {
   listView = !listView;
   const btn = document.getElementById('layoutBtn');
-  if (btn) btn.innerHTML = listView ? '▦ カード表示' : '▤ 一覧表示';
+  if (btn) btn.innerHTML = listView ? '▦ カードで表示する' : '▤ 一覧で表示する';
   renderGrid();
 }
 
@@ -2156,12 +2146,12 @@ async function printDetail() {
     .map(a => `<tr><th>${esc(a.key)}</th><td>${fmt(a.value)}</td></tr>`).join('');
 
   // 会員情報
-  let memberHtml = '<p class="none">DB照合データなし</p>';
+  let memberHtml = '<p class="none">会員情報なし</p>';
   if (m && m.salon_code) {
     const gp = m.gp_club_type == null ? 'なし' : (String(m.gp_club_type) === '001' ? 'あり' : 'なし');
     const cells = [
-      ['氏名（DB）', fmt(m.name_kanji)],
-      ['氏名カナ（DB）', fmt(m.name_kana)],
+      ['氏名（会員情報）', fmt(m.name_kanji)],
+      ['氏名カナ（会員情報）', fmt(m.name_kana)],
       ['サロンコード', m.salon_code || '-'],
       ['サロン名', fmt(m.salon_name)],
       ['ダイアナコード', m.dia_cd || '-'],
@@ -2172,7 +2162,7 @@ async function printDetail() {
       ['ダイアナ歴', m.diana_years != null ? m.diana_years + '年' : '-'],
       ['初回診断日', fmtDate(m.first_diagnosis_date) || '-'],
       ['ボディチェック総回数', m.total_body_check != null ? m.total_body_check + '回' : '-'],
-      ['最終BC日', fmtDate(m.last_body_check_date) || '-'],
+      ['最終ボディチェック日', fmtDate(m.last_body_check_date) || '-'],
       ['GP倶楽部', gp],
     ];
     memberHtml = '<div class="info-grid">' + cells.map(c => `<div class="info-cell"><span class="lbl">${c[0]}</span><span class="val">${esc(String(c[1]))}</span></div>`).join('') + '</div>';
@@ -2269,9 +2259,9 @@ async function printDetail() {
     ${photoHtml}
     <h2>応募内容</h2>
     <table class="kv">${answerRows}</table>
-    <h2>会員情報（DBから取得）</h2>
+    <h2>会員情報</h2>
     ${memberHtml}
-    <h2>初回採寸データ</h2>
+    <h2>採寸データ（初回と現在）</h2>
     ${measureHtml}
     <script>
       // 画像の読み込み完了を待ってから印刷ダイアログを開く
@@ -2364,13 +2354,6 @@ function showLogin()        { hideLoading(); document.getElementById('loginScree
 function showMain()         { document.getElementById('loginScreen').classList.remove('show'); document.getElementById('mainScreen').classList.add('show'); }
 function showLoginError(m)  { const el = document.getElementById('loginError'); el.innerHTML = m; el.style.display = 'block'; }
 function showError(m)       { const el = document.getElementById('errorBanner'); el.textContent = m; el.style.display = 'block'; setTimeout(() => el.style.display = 'none', 8000); }
-
-function updateDbStatus(connected) {
-  dbConnected = connected;
-  const el = document.getElementById('dbStatus');
-  el.className = 'db-status ' + (connected ? 'connected' : 'disconnected');
-  el.innerHTML = `<div class="db-dot"></div>${connected ? '採寸DB 接続済' : '採寸DB 未接続'}`;
-}
 
 // ============================================================
 // 起動

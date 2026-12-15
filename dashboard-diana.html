@@ -73,9 +73,11 @@
     .survey-item:hover { border-color: #7B4F6E; background: #f0f4f0; }
     .survey-item.inactive { border-color: #aaa; }
     .survey-item-info { flex: 1; }
+    .survey-item-tags { margin-top: 6px; }
     .survey-item-title { font-weight: bold; font-size: 15px; color: #333; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .survey-item-meta { font-size: 12px; color: #888; margin-top: 4px; }
     .survey-item-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .badge-active, .badge-inactive { display: inline-block; min-width: 52px; text-align: center; flex-shrink: 0; }
     .badge-active { background: #e8f5e9; color: #2e7d32; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: bold; }
     .badge-inactive { background: #f5f5f5; color: #999; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: bold; }
     .builder-form { display: flex; flex-direction: column; gap: 16px; }
@@ -143,7 +145,6 @@
     .modal-box [style*="margin-top:16px"] { padding: 0 24px; }
     .modal-box [style*="margin-top:20px"] { padding: 16px 24px 24px; border-top: 1px solid #eee; }
     .modal-inner { padding: 0 24px 4px; }
-    .modal-box h3 { font-size: 18px; font-weight: bold; color: #2c3e50; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid #eee; }
     .modal { background: white; border-radius: 12px; padding: 28px; width: 100%; max-width: 560px; max-height: 90vh; overflow-y: auto; box-shadow: 0 8px 32px rgba(0,0,0,0.2); }
     .modal h2 { font-size: 18px; color: #7B4F6E; margin-bottom: 20px; }
     .modal-footer { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
@@ -282,7 +283,7 @@
         <p style="color:#888;font-size:13px;margin-bottom:24px">Microsoftアカウントでログインしてください</p>
         <button onclick="msalLogin()" style="width:100%;padding:14px;background:#0078D4;color:white;border:none;border-radius:8px;font-size:16px;font-weight:bold;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px">
           <svg width="20" height="20" viewBox="0 0 21 21" xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="9" height="9" fill="#f25022"/><rect x="11" y="1" width="9" height="9" fill="#7fba00"/><rect x="1" y="11" width="9" height="9" fill="#00a4ef"/><rect x="11" y="11" width="9" height="9" fill="#ffb900"/></svg>
-          Microsoftでサインイン
+          Microsoftアカウントでログイン
         </button>
         <p class="login-error" id="loginError" style="display:none"></p>
       </div>
@@ -291,8 +292,8 @@
   <div class="topbar">
     <h1><a onclick="goHome()" title="アンケート一覧に戻る">📋 Diana ダッシュボード</a></h1>
     <div class="topbar-right">
-      <a href="/diana-contest-viewer" target="_blank" style="background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.4);color:white;padding:8px 14px;border-radius:6px;font-size:13px;font-weight:bold;text-decoration:none;white-space:nowrap;">🏆 アワード閲覧</a>
-      <a href="/chief-contest" target="_blank" title="サロン別の応募状況を確認します（社員としてログインしてください）" style="background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.4);color:white;padding:8px 14px;border-radius:6px;font-size:13px;font-weight:bold;text-decoration:none;white-space:nowrap;">👑 サロン別確認</a>
+      <a href="/diana-contest-viewer" target="_blank" class="portal-link" title="GPアワードの応募一覧（本部用）を新しいタブで開きます">🏆 応募一覧（本部用）</a>
+      <a href="/chief-contest" target="_blank" class="portal-link" title="サロン別の応募状況を新しいタブで開きます（社員としてログインしてください）">👑 応募状況（サロン別）</a>
       <a id="portalLink" href="/" class="portal-link" style="display:none" title="DStyle DX フォーム管理ポータルに戻る">🏠 ポータル</a>
       <button class="logout" onclick="doLogout()">ログアウト</button>
     </div>
@@ -343,11 +344,11 @@
         </div>
 
         <div class="toolbar">
-          <button class="btn btn-primary" onclick="fetchResponses()">🔄 更新</button>
+          <button class="btn btn-primary" onclick="fetchResponses()">🔄 再読み込み</button>
           <button class="btn btn-success" onclick="downloadCSV()">📥 CSVダウンロード</button>
           <span id="selectedCountBadge" style="display:none;font-size:13px;color:#7B4F6E;font-weight:bold"></span>
-          <button id="bulkMailBtn" class="btn" onclick="openBulkMailModal()" style="background:#7B4F6E;color:white">📧 メール送信</button>
-          <button class="btn" onclick="openScheduledMails()" style="background:#f0f0f0;color:#555;border:1.5px solid #ddd;font-size:12px">📅 予約確認</button>
+          <button id="bulkMailBtn" class="btn btn-primary" onclick="openBulkMailModal()">📧 メール送信</button>
+          <button class="btn btn-secondary" onclick="openScheduledMails()">📅 予約したメールを見る</button>
         </div>
         <div class="table-wrap">
           <div class="table-scroll">
@@ -437,9 +438,9 @@
           <!-- スコープ切り替え -->
           <div class="design-scope-tabs">
             <button class="scope-btn active" id="scopeBtnSurvey" onclick="switchDesignScope('survey')">📋 このアンケート専用</button>
-            <button class="scope-btn" id="scopeBtnTenant" onclick="switchDesignScope('tenant')">📋 テナント共通（デフォルト）</button>
+            <button class="scope-btn" id="scopeBtnTenant" onclick="switchDesignScope('tenant')">🗂️ 全アンケート共通</button>
           </div>
-          <p id="designScopeNote" style="font-size:12px;color:#888;margin-bottom:16px">このアンケートだけに適用されるデザインを設定します。設定がない場合はテナント共通設定が使われます。</p>
+          <p id="designScopeNote" style="font-size:12px;color:#888;margin-bottom:16px">このアンケートだけに適用されるデザインを設定します。設定がない場合は全アンケート共通のデザインが使われます。</p>
 
           <div class="builder-form">
             <!-- ロゴ -->
@@ -572,7 +573,7 @@
             <div class="period-field"><label>開始日</label><input type="date" id="startDateInput"></div>
             <div class="period-field"><label>終了日</label><input type="date" id="endDateInput"></div>
             <button class="btn btn-primary" onclick="savePeriod()">💾 保存</button>
-            <button class="btn btn-secondary" onclick="clearPeriod()">🗑️ 削除</button>
+            <button class="btn btn-secondary" onclick="clearPeriod()">期間の指定をやめる</button>
           </div>
           <div class="current-period" id="currentPeriod">読み込み中...</div>
           <div class="period-status" id="periodStatus"></div>
@@ -676,7 +677,7 @@
             <select id="emailLogSurveyFilter" style="padding:7px 12px;border:1.5px solid #ddd;border-radius:6px;font-size:13px;background:white" onchange="loadEmailLog()">
               <option value="">全アンケート</option>
             </select>
-            <button class="btn btn-primary btn-sm" onclick="loadEmailLog()">🔄 更新</button>
+            <button class="btn btn-primary btn-sm" onclick="loadEmailLog()">🔄 再読み込み</button>
           </div>
         </div>
         <div class="summary" id="emailLogSummary" style="margin-bottom:16px"></div>
@@ -684,7 +685,7 @@
           <div class="table-scroll">
             <table>
               <thead><tr><th>日時</th><th>宛先</th><th>件名</th><th>送信者名</th><th>結果</th></tr></thead>
-              <tbody id="emailLogBody"><tr><td colspan="5" class="loading">更新ボタンを押すと読み込みます</td></tr></tbody>
+              <tbody id="emailLogBody"><tr><td colspan="5" class="loading">読み込み中...</td></tr></tbody>
             </table>
           </div>
         </div>
@@ -803,6 +804,7 @@
           <option value="tel">📞 電話番号</option>
           <option value="email">📧 メールアドレス</option>
           <option value="date">📅 日付選択</option>
+          <option value="image_choice">🖼️ 画像選択</option>
           <option value="file">📎 ファイルアップロード</option>
                 <option value="consent">📜 同意（承諾書）</option>
         </select>
@@ -973,7 +975,7 @@
     </div>
     <div class="modal-footer">
       <button class="btn btn-secondary" onclick="closeModal('questionModal')">キャンセル</button>
-      <button class="btn btn-primary" onclick="saveQuestion()">保存</button>
+      <button class="btn btn-primary" onclick="saveQuestion()" id="saveQuestionBtn">追加する</button>
     </div>
   </div>
 </div>
@@ -1181,7 +1183,7 @@
     document.getElementById('surveyHeadTitle').textContent = currentSurvey.title || '';
     document.getElementById('surveyHeadBadge').innerHTML =
       '<span class="' + (isActive ? 'badge-active' : 'badge-inactive') + '">' + (isActive ? '公開中' : '非公開') + '</span>';
-    document.title = currentSurvey.title + ' - dianaアンケート';
+    document.title = currentSurvey.title + ' - Diana ダッシュボード';
   }
 
   function loadBuilderData() {
@@ -1319,7 +1321,7 @@
       }
       var res = await apiFetch(BASE_URL + '/api/surveys', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: currentSurvey.id, tenant: TENANT, title: title, description: description, thanksMessage: thanksMessage, isContest: isContest, contestGroupId: contestGroupId, contestGroupTitle: contestGroupTitle, contestRole: contestRole, confirmEnabled: confirmEnabled, gpCheckEnabled: gpCheckEnabled, gpExcludeDivisions: gpExcludeDivisions }) });
       if (res.ok) { currentSurvey.title = title; currentSurvey.description = description; currentSurvey.thanksMessage = thanksMessage; currentSurvey.isContest = isContest; currentSurvey.contestGroupId = contestGroupId; currentSurvey.contestGroupTitle = contestGroupTitle; currentSurvey.contestRole = contestRole; currentSurvey.confirmEnabled = confirmEnabled; currentSurvey.gpCheckEnabled = gpCheckEnabled; currentSurvey.gpExcludeDivisions = gpExcludeDivisions; showStatus('infoStatus', '✅ 保存しました', 'success'); loadSurveys(); }
-      else { showStatus('infoStatus', '❌ 保存失敗', 'error'); }
+      else { showStatus('infoStatus', '❌ 保存できませんでした。もう一度お試しください。', 'error'); }
     } catch (e) { showStatus('infoStatus', '❌ エラー: ' + e.message, 'error'); }
   }
 
@@ -1379,13 +1381,15 @@
           }
         }
       }
-      else { showStatus('questionsStatus', '❌ 保存失敗', 'error'); }
+      else { showStatus('questionsStatus', '❌ 保存できませんでした。もう一度お試しください。', 'error'); }
     } catch (e) { showStatus('questionsStatus', '❌ エラー', 'error'); }
   }
 
   function openAddQuestion() {
     editingQuestionIndex = -1;
     document.getElementById('modalTitle').textContent = '質問を追加';
+    // この時点ではまだ保存されない（「質問を保存」で保存する）ため、「保存」とは書かない
+    document.getElementById('saveQuestionBtn').textContent = '追加する';
     document.getElementById('qLabel').value = '';
     document.getElementById('qType').value = document.getElementById('newQuestionType').value;
     document.getElementById('qPlaceholder').value = '';
@@ -1416,6 +1420,7 @@
     editingQuestionIndex = index;
     var q = currentSurvey.questions[index];
     document.getElementById('modalTitle').textContent = '質問を編集';
+    document.getElementById('saveQuestionBtn').textContent = '変更する';
     document.getElementById('qLabel').value = q.label || '';
     document.getElementById('qType').value = q.type || 'text';
     document.getElementById('qPlaceholder').value = q.placeholder || '';
@@ -1635,20 +1640,20 @@
       var isActive = s.active !== false;
       var roleLabel = s.contestRole === 'chief' ? ' 👑 チーフ用' : (s.contestRole === 'member' ? ' 👤 メンバー用' : '');
       var groupLabel = s.contestGroupTitle ? ' / ' + esc(s.contestGroupTitle) : '';
-      var contestBadge = s.isContest ? '<span style="background:#fff3cd;color:#856404;border:1px solid #ffc107;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:bold;margin-left:4px;">🏆 コンテスト' + roleLabel + groupLabel + '</span>' : '';
-      var contestLink = s.isContest ? '<a href="/diana-contest-viewer" target="_blank" class="btn btn-sm" style="background:#7B4F6E;color:white;text-decoration:none;display:inline-flex;align-items:center;">🏆 アワード閲覧</a>' : '';
+      var contestBadge = s.isContest ? '<span style="background:#fff3cd;color:#856404;border:1px solid #ffc107;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:bold; ">🏆 コンテスト' + roleLabel + groupLabel + '</span>' : '';
       return '<div class="survey-item' + (isActive ? '' : ' inactive') + (s.isContest ? '" style="border-color:#ffc107' : '') + '">' +
         '<div class="survey-item-info">' +
-        '<div class="survey-item-title">' + s.title +
-        '<span class="' + (isActive ? 'badge-active' : 'badge-inactive') + '">' + (isActive ? '公開中' : '非公開') + '</span>' + contestBadge + '</div>' +
+        // 公開状態はタイトルの前に置き、行ごとに縦の位置をそろえる
+        '<div class="survey-item-title">' +
+        '<span class="' + (isActive ? 'badge-active' : 'badge-inactive') + '">' + (isActive ? '公開中' : '非公開') + '</span>' + esc(s.title) + '</div>' +
+        (contestBadge ? '<div class="survey-item-tags">' + contestBadge + '</div>' : '') +
         '<div class="survey-item-meta">作成日：' + date + '　質問数：' + qCount + '件　回答数：<span id="cnt_' + s.id + '" style="color:#7B4F6E;font-weight:bold">...</span>件</div>' +
         '</div><div class="survey-item-actions">' +
         // 回答する人が見る画面を、ダッシュボードを残したまま別のタブで開く
         '<a href="' + esc('/survey.html?id=' + encodeURIComponent(s.id) + '&tenant=' + TENANT) + '" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="text-decoration:none;display:inline-flex;align-items:center;" title="回答画面を新しいタブで開きます">🔗 回答画面</a>' +
-        contestLink +
-        '<button class="btn btn-sm" style="' + (isActive ? 'background:#f39c12;color:white' : 'background:#27ae60;color:white') + ';min-width:76px" onclick="toggleActive(\'' + s.id + '\')">' + (isActive ? '⏸ 非公開' : '▶ 公開') + '</button>' +
+        '<button class="btn btn-sm ' + (isActive ? 'btn-secondary' : 'btn-success') + '" style="min-width:96px" onclick="toggleActive(\'' + s.id + '\')">' + (isActive ? '非公開にする' : '公開する') + '</button>' +
         '<button class="btn btn-secondary btn-sm" onclick="duplicateSurvey(\'' + s.id + '\')">📋 複製</button>' +
-        '<button class="btn btn-primary btn-sm" onclick="selectSurveyFromList(\'' + s.id + '\')">編集・確認</button>' +
+        '<button class="btn btn-primary btn-sm" onclick="selectSurveyFromList(\'' + s.id + '\')">開く</button>' +
         '<button class="btn btn-danger btn-sm" onclick="deleteSurvey(\'' + s.id + '\')">削除</button>' +
         '</div></div>';
     }).join('');
@@ -1697,7 +1702,7 @@
 
   async function duplicateSurvey(id) {
     var src = allSurveys.find(function(s) { return s.id === id; });
-    if (!src || !await confirmDialog('「' + src.title + '」を複製しますか？')) return;
+    if (!src || !await confirmDialog('「' + src.title + '」を複製しますか？', { okLabel: '複製する' })) return;
     try {
       var res = await apiFetch(BASE_URL + '/api/surveys', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tenant: TENANT, title: src.title + '（コピー）', description: src.description || '', questions: src.questions || [], active: false }) });
       if (res.ok) { await loadSurveys(); renderSurveyList(); alert('複製しました！（非公開で作成されました）'); }
@@ -1767,7 +1772,7 @@
   }
 
   async function clearPeriod() {
-    if (!await confirmDialog('期間設定を削除しますか？')) return;
+    if (!await confirmDialog('受付期間の指定をやめて、いつでも回答できるようにしますか？', { danger: false, okLabel: '指定をやめる' })) return;
     document.getElementById('startDateInput').value = '';
     document.getElementById('endDateInput').value = '';
     await savePeriod();
@@ -1780,7 +1785,7 @@
     document.getElementById('tableBody').innerHTML = '<tr><td class="loading">読み込み中...</td></tr>';
     try {
       var res = await apiFetch(BASE_URL + '/api/response?surveyId=' + currentSurvey.id + '&tenant=' + TENANT, { signal: responseAbortController.signal });
-      if (!res.ok) throw new Error('取得失敗');
+      if (!res.ok) throw new Error('読み込めませんでした。時間をおいて再読み込みしてください。');
       allResponses = await res.json();
       allResponses.sort(function(a, b) { return new Date(b.createdAt) - new Date(a.createdAt); });
       filteredResponses = allResponses.slice();
@@ -1924,8 +1929,8 @@
     document.getElementById('scopeBtnSurvey').classList.toggle('active', scope === 'survey');
     document.getElementById('scopeBtnTenant').classList.toggle('active', scope === 'tenant');
     document.getElementById('designScopeNote').textContent = scope === 'survey'
-      ? 'このアンケートだけに適用されるデザインを設定します。設定がない場合はテナント共通設定が使われます。'
-      : 'テナント全体のデフォルトデザインを設定します。アンケート個別設定がない場合に使われます。';
+      ? 'このアンケートだけに適用されるデザインを設定します。設定がない場合は全アンケート共通のデザインが使われます。'
+      : '全アンケート共通のデザインを設定します。アンケートごとの設定がない場合に使われます。';
     document.getElementById('resetDesignBtn').style.display = scope === 'survey' ? '' : 'none';
     fetchDesignSettings();
   }
@@ -2180,12 +2185,12 @@
         })
       });
       if (res.ok) { showStatus('designStatus', '✅ 保存しました', 'success'); }
-      else { showStatus('designStatus', '❌ 保存失敗', 'error'); }
+      else { showStatus('designStatus', '❌ 保存できませんでした。もう一度お試しください。', 'error'); }
     } catch(e) { showStatus('designStatus', '❌ エラー: ' + e.message, 'error'); }
   }
 
   async function resetDesignSettings() {
-    if (!currentSurvey || !await confirmDialog('このアンケートの個別デザイン設定をリセットしますか？テナント共通設定が使われます。')) return;
+    if (!currentSurvey || !await confirmDialog('このアンケートだけのデザイン設定をリセットしますか？全アンケート共通のデザインが使われます。')) return;
     try {
       var res = await apiFetch(BASE_URL + '/api/tenantsettings', {
         method: 'POST',
@@ -2242,7 +2247,7 @@
         })
       });
       if (res.ok) { showStatus('emailStatus', '✅ 保存しました', 'success'); updateEmailPreview(); }
-      else { showStatus('emailStatus', '❌ 保存失敗', 'error'); }
+      else { showStatus('emailStatus', '❌ 保存できませんでした。もう一度お試しください。', 'error'); }
     } catch(e) { showStatus('emailStatus', '❌ エラー: ' + e.message, 'error'); }
   }
 
@@ -2273,7 +2278,7 @@
       var url = BASE_URL + '/api/emaillog?tenant=' + TENANT;
       if (surveyId) url += '&surveyId=' + surveyId;
       var res = await apiFetch(url);
-      if (!res.ok) throw new Error('取得失敗');
+      if (!res.ok) throw new Error('読み込めませんでした。時間をおいて再読み込みしてください。');
       var logs = await res.json();
 
       // サマリー
@@ -2283,7 +2288,7 @@
       document.getElementById('emailLogSummary').innerHTML =
         '<div class="card hl"><div class="num">' + logs.length + '</div><div class="label">総件数</div></div>' +
         '<div class="card hl"><div class="num" style="color:#27ae60">' + success + '</div><div class="label">送信成功</div></div>' +
-        (skipped > 0 ? '<div class="card hl"><div class="num" style="color:#f39c12">' + skipped + '</div><div class="label">重複スキップ</div></div>' : '') +
+        (skipped > 0 ? '<div class="card hl"><div class="num" style="color:#f39c12">' + skipped + '</div><div class="label">送信済みのため送らず</div></div>' : '') +
         (failed  > 0 ? '<div class="card hl"><div class="num" style="color:#e74c3c">' + failed  + '</div><div class="label">失敗</div></div>'        : '');
 
       if (!logs.length) { tbody.innerHTML = '<tr><td colspan="5" class="empty">送信ログがありません</td></tr>'; return; }
@@ -2291,7 +2296,7 @@
       tbody.innerHTML = logs.map(function(l) {
         var date = new Date(l.createdAt).toLocaleString('ja-JP', { year:'numeric', month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit' });
         var badge = l.skipped
-          ? '<span style="background:#fff3cd;color:#856404;padding:2px 10px;border-radius:10px;font-size:12px;font-weight:bold" title="' + esc(l.error || '') + '">⏭️ スキップ</span>'
+          ? '<span style="background:#fff3cd;color:#856404;padding:2px 10px;border-radius:10px;font-size:12px;font-weight:bold" title="' + esc(l.error || '') + '">⏭️ 送信済みのため送らず</span>'
           : l.success
           ? '<span style="background:#e8f5e9;color:#2e7d32;padding:2px 10px;border-radius:10px;font-size:12px;font-weight:bold">✅ 成功</span>'
           : '<span style="background:#fce8e6;color:#c62828;padding:2px 10px;border-radius:10px;font-size:12px;font-weight:bold" title="' + esc(l.error || '') + '">❌ 失敗</span>';
@@ -2423,7 +2428,7 @@
         statusEl.textContent = '✅ 保存しました';
         statusEl.style.cssText = 'display:inline-block;background:#e8f5e9;color:#2e7d32;padding:6px 12px;border-radius:6px;font-size:13px';
       } else {
-        statusEl.textContent = '❌ 保存失敗';
+        statusEl.textContent = '❌ 保存できませんでした。もう一度お試しください。';
         statusEl.style.cssText = 'display:inline-block;background:#fce8e6;color:#c62828;padding:6px 12px;border-radius:6px;font-size:13px';
       }
     } catch (e) {
@@ -2665,7 +2670,7 @@
         <div id="editResponseFields"></div>
         <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:20px">
           <button class="btn btn-secondary" onclick="closeEditResponseModal()">キャンセル</button>
-          <button class="btn" onclick="saveResponseEdit()" id="saveEditBtn">💾 保存</button>
+          <button class="btn btn-primary" onclick="saveResponseEdit()" id="saveEditBtn">💾 保存</button>
         </div>
       </div>
     </div>
@@ -2721,7 +2726,7 @@
         if (newVal !== oldVal) changed[qid] = newVal;
       });
       if (Object.keys(changed).length === 0) { alert('変更はありません'); return; }
-      if (!await confirmDialog(Object.keys(changed).length + '項目を修正します。よろしいですか？')) return;
+      if (!await confirmDialog(Object.keys(changed).length + '項目を修正します。よろしいですか？', { okLabel: '修正する' })) return;
       var btn = document.getElementById('saveEditBtn');
       btn.disabled = true; btn.textContent = '保存中...';
       try {
@@ -2813,7 +2818,7 @@
               (sizeStr ? '<span class="fm-size">' + sizeStr + '</span>' : '') +
               tag +
               '<div class="fm-btns">' +
-              '<button class="btn-file-dl" onclick="downloadFile(\'' + esc(f.blobName) + '\',\'' + esc(f.fileName) + '\')">⬇ DL</button>' +
+              '<button class="btn-file-dl" onclick="downloadFile(\'' + esc(f.blobName) + '\',\'' + esc(f.fileName) + '\')">⬇ ダウンロード</button>' +
               '<button class="btn-file-del" onclick="deleteFile(\'' + esc(f.blobName) + '\')">削除</button>' +
               '</div></div>';
           }).join('');
@@ -2830,11 +2835,11 @@
     async function downloadFile(blobName, fileName) {
       try {
         var res = await apiFetch(BASE_URL + '/api/filedownload?blobName=' + encodeURIComponent(blobName));
-        if (!res.ok) throw new Error('URL取得失敗');
+        if (!res.ok) throw new Error('ダウンロードできませんでした。もう一度お試しください。');
         var data = await res.json();
         // ブラウザで表示せず強制ダウンロード
         var fetchRes = await fetch(data.downloadUrl);
-        if (!fetchRes.ok) throw new Error('ファイル取得失敗');
+        if (!fetchRes.ok) throw new Error('ダウンロードできませんでした。もう一度お試しください。');
         var blob = await fetchRes.blob();
         var objectUrl = URL.createObjectURL(blob);
         var a = document.createElement('a');
@@ -2870,10 +2875,10 @@
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ tenant: TENANT, surveyId: fileModalSurveyId, responseId: fileModalResponseId, fileName: file.name })
           });
-          if (!sasRes.ok) throw new Error('SAS URL取得失敗');
+          if (!sasRes.ok) throw new Error('アップロードできませんでした。もう一度お試しください。');
           var sasData = await sasRes.json();
           var putRes = await fetch(sasData.uploadUrl, { method: 'PUT', headers: { 'x-ms-blob-type': 'BlockBlob', 'Content-Type': file.type || 'application/octet-stream' }, body: file });
-          if (!putRes.ok) throw new Error('アップロード失敗(' + putRes.status + ')');
+          if (!putRes.ok) throw new Error('アップロードできませんでした。もう一度お試しください。');
           statusEl.textContent = '✅ ' + file.name + ' をアップロードしました';
           statusEl.className = 'file-modal-status done';
           await refreshFileList();

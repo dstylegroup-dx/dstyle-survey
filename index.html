@@ -133,11 +133,10 @@
         <p style="color:#888;font-size:13px;margin-bottom:24px">Microsoftアカウントでログインしてください</p>
         <button onclick="msalLogin()" style="width:100%;padding:14px;background:#0078D4;color:white;border:none;border-radius:8px;font-size:16px;font-weight:bold;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px">
           <svg width="20" height="20" viewBox="0 0 21 21" xmlns="http://www.w3.org/2000/svg"><rect x="1" y="1" width="9" height="9" fill="#f25022"/><rect x="11" y="1" width="9" height="9" fill="#7fba00"/><rect x="1" y="11" width="9" height="9" fill="#00a4ef"/><rect x="11" y="11" width="9" height="9" fill="#ffb900"/></svg>
-          Microsoftでサインイン
+          Microsoftアカウントでログイン
         </button>
         <p class="login-error" id="loginError" style="display:none"></p>
     </div>
-</div>
 </div>
 
 <!-- ポータル本体 -->
@@ -171,7 +170,7 @@
                     <div class="link-grid">
                         <a href="dashboard-diana" class="btn-link btn-diana">📋 Diana フォーム管理（回答・設定）</a>
                         <a href="diana-contest-viewer" class="btn-link btn-diana">🏆 GPアワード 応募一覧（本部用）</a>
-                        <a href="chief-contest" class="btn-link btn-diana">👑 GPアワード 自サロンの応募状況（チーフ用）</a>
+                        <a href="chief-contest" class="btn-link btn-diana">👑 GPアワード 応募状況（サロン別）</a>
                     </div>
                 </div>
 
@@ -242,13 +241,13 @@
                         <div class="card hl"><div class="num" id="logView">—</div><div class="label">応募閲覧（直近200件）</div></div>
                     </div>
                     <div class="filter-row">
-                        <label>テナント絞り込み：</label>
+                        <label>事業部：</label>
                         <select id="logTenantFilter" onchange="applyLogFilter()">
                             <option value="">すべて</option>
-                            <option value="herbelle">herbelle</option>
-                            <option value="diana">diana</option>
-                            <option value="dstylehd">dstylehd</option>
-                            <option value="portal">portal</option>
+                            <option value="herbelle">Herbelle</option>
+                            <option value="diana">Diana</option>
+                            <option value="dstylehd">DstyleHD</option>
+                            <option value="portal">ポータル</option>
                         </select>
                         <label style="margin-left:8px">画面：</label>
                         <select id="logAppFilter" onchange="applyLogFilter()">
@@ -271,7 +270,7 @@
                     <div class="table-wrap">
                         <div class="table-scroll">
                             <table>
-                                <thead><tr><th>日時</th><th>テナント</th><th>画面</th><th>ユーザー</th><th>対象サロン</th><th>IPアドレス</th><th>結果</th></tr></thead>
+                                <thead><tr><th>日時</th><th>事業部</th><th>画面</th><th>ユーザー</th><th>対象サロン</th><th>IPアドレス</th><th>結果</th></tr></thead>
                                 <tbody id="logTableBody"><tr><td colspan="7" class="loading">タブを開くと読み込みます</td></tr></tbody>
                             </table>
                         </div>
@@ -401,7 +400,7 @@
             });
             detail.innerHTML = html;
         } catch(e) {
-            detail.innerHTML = '<div class="empty">❌ ' + e.message + '</div>';
+            detail.innerHTML = '<div class="empty">❌ 読み込めませんでした。時間をおいて再読み込みしてください。</div>';
         }
     }
 
@@ -415,7 +414,7 @@
     // ============================================================
     async function fetchAccessLog() {
         var tbody = document.getElementById('logTableBody');
-        tbody.innerHTML = '<tr><td colspan="5" class="loading">読み込み中...</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7" class="loading">読み込み中...</td></tr>';
         var token = portalToken || sessionStorage.getItem('portalToken');
         if (!token) return;
         try {
@@ -435,7 +434,7 @@
 
             applyLogFilter();
         } catch(e) {
-            tbody.innerHTML = '<tr><td colspan="5" class="empty">❌ ' + e.message + '</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="7" class="empty">❌ 読み込めませんでした。時間をおいて再読み込みしてください。</td></tr>';
         }
     }
 
@@ -448,6 +447,7 @@
     };
     var LOG_APP_LABEL = { 'chief-contest': 'チーフ用画面' };
 
+    var TENANT_LABELS = { herbelle: 'Herbelle', diana: 'Diana', dstylehd: 'DstyleHD', portal: 'ポータル' };
     function applyLogFilter() {
         var tenantFilter = document.getElementById('logTenantFilter').value;
         var resultFilter = document.getElementById('logResultFilter').value;
@@ -473,7 +473,7 @@
             var salon = l.salonCode ? (l.salonCode === 'all' ? '全サロン' : esc(l.salonCode)) +(l.count != null ? '（' + l.count + '件）' : '') : '—';
             return '<tr>'
                 + '<td style="white-space:nowrap;color:#888">' + date + '</td>'
-                + '<td>' + esc(l.tenant || '—') + '</td>'
+                + '<td>' + esc(TENANT_LABELS[l.tenant] || l.tenant || '—') + '</td>'
                 + '<td style="font-size:12px">' + esc(app) + '</td>'
                 + '<td style="font-size:12px">' + role + ' ' + esc(user) + '</td>'
                 + '<td style="font-size:12px">' + salon + '</td>'

@@ -259,12 +259,17 @@ input[type="number"]::-webkit-inner-spin-button,
   <div class="thanks-screen" id="thanksScreen">
     <div class="thanks-icon">✅</div>
     <div class="thanks-title">ありがとうございました！</div>
-    <div class="thanks-message">アンケートへのご協力、誠にありがとうございます。<br>皆様のご意見を今後のサービス向上に活かしてまいります。</div>
+    <div class="thanks-message">送信が完了しました。ありがとうございました。</div>
     <div class="ai-suggestion-wrap" id="aiSuggestionWrap" style="display:none"></div>
   </div>
 </div>
 
 <script>
+
+  // 送信ボタンの表示名（確認画面があるフォームは、押すと確認画面に進む）
+  function submitLabel(survey) {
+    return (survey && survey.confirmEnabled) ? '入力内容を確認する' : '送信する 📩';
+  }
 
   // XSS対策：文字列をエスケープする
   function esc(str) {
@@ -417,7 +422,7 @@ input[type="number"]::-webkit-inner-spin-button,
       isBefore ? '受付開始前です' : '受付期間が終了しました',
       isBefore
         ? 'このアンケートはまだ受付を開始していません。<br>開始日以降に再度アクセスしてください。'
-        : 'このアンケートの受付期間は終了しました。<br>ご協力いただいた方々、ありがとうございました。',
+        : '受付期間は終了しました。',
       periodText ? '📅 受付期間：' + periodText : ''
     );
   }
@@ -558,7 +563,7 @@ input[type="number"]::-webkit-inner-spin-button,
         var multiple = q.fileMultiple ? ' multiple' : '';
         html += '<div class="file-upload-area" id="fileArea_' + esc(q.id) + '" data-maxmb="' + maxMb + '" onclick="document.getElementById(\'fileInput_' + esc(q.id) + '\').click()">';
         html += '<div class="file-upload-icon">📎</div>';
-        html += '<div class="file-upload-text"><strong>クリックしてファイルを選択</strong><br>または、ここにドラッグ＆ドロップ<br><span style="font-size:12px">最大 ' + maxMb + 'MB</span></div>';
+        html += '<div class="file-upload-text"><strong>ファイルを選ぶ</strong><br>または、ここにドラッグ＆ドロップ<br><span style="font-size:12px">最大 ' + maxMb + 'MB</span></div>';
         html += '<input type="file" id="fileInput_' + esc(q.id) + '" accept="' + esc(accept) + '"' + multiple + ' onchange="onFileSelected(\'' + esc(q.id) + '\', this.files)">';
         html += '</div>';
         html += '<div class="file-preview-list" id="filePreview_' + esc(q.id) + '"></div>';
@@ -580,7 +585,7 @@ input[type="number"]::-webkit-inner-spin-button,
     privacyHtml += '<div style="color:' + privacyTextColor + '">' + privacyContent + '</div>';
     privacyHtml += '</div>';
     html += privacyHtml;
-    html += '<button type="submit" class="submit-btn" id="submitBtn" style="background:' + color + ';box-shadow:0 4px 12px rgba(0,0,0,0.2)">送信する 📩</button>';
+    html += '<button type="submit" class="submit-btn" id="submitBtn" style="background:' + color + ';box-shadow:0 4px 12px rgba(0,0,0,0.2)">' + submitLabel(survey) + '</button>';
     form.innerHTML = html;
 
     document.querySelectorAll('.radio-group').forEach(function(group) {
@@ -801,7 +806,7 @@ input[type="number"]::-webkit-inner-spin-button,
         var firstError = document.querySelector('.field-error');
         if (firstError) firstError.scrollIntoView({ behavior: 'smooth', block: 'center' });
         btn.disabled = false;
-        btn.textContent = '送信する 📩';
+        btn.textContent = submitLabel(survey);
         return;
       }
 
@@ -838,7 +843,7 @@ input[type="number"]::-webkit-inner-spin-button,
         var entryOk = await checkEntry(survey, answers);
         if (!entryOk) {
           btn.disabled = false;
-          btn.textContent = '送信する 📩';
+          btn.textContent = submitLabel(survey);
           return;
         }
       }
@@ -846,7 +851,7 @@ input[type="number"]::-webkit-inner-spin-button,
       // 確認画面が有効な場合は、ここでいったん止めて内容を確認してもらう
       if (survey.confirmEnabled) {
         btn.disabled = false;
-        btn.textContent = '送信する 📩';
+        btn.textContent = submitLabel(survey);
         await showConfirmScreen(survey, answers);
         return;
       }
@@ -874,7 +879,7 @@ input[type="number"]::-webkit-inner-spin-button,
           body: JSON.stringify({ surveyId: SURVEY_ID, dia_cd: answers[codeQ.id], name: answers[nameQ.id] })
         });
         if (res.status === 429) {
-          showEntryWarning('rate', '照会が多すぎます。しばらく待ってからお試しください。');
+          showEntryWarning('rate', 'アクセスが集中しています。1分ほど待ってからもう一度送信してください。');
           return false;
         }
         var data = await res.json().catch(function() { return {}; });
@@ -911,7 +916,7 @@ input[type="number"]::-webkit-inner-spin-button,
             '<div class="ew-head"><div class="ew-icon" aria-hidden="true">!</div>' +
               '<div class="ew-title" id="ewTitle">' + esc(ENTRY_WARNING_TITLES[status] || '応募できません') + '</div></div>' +
             '<div class="ew-msg" id="ewMsg">' + esc(message) + '</div>' +
-            '<div class="ew-foot"><button type="button" class="ew-btn" id="ewClose">入力内容を確認する</button></div>' +
+            '<div class="ew-foot"><button type="button" class="ew-btn" id="ewClose">閉じて入力を直す</button></div>' +
           '</div>' +
         '</div>';
       var overlay = wrap.firstChild;
@@ -952,15 +957,19 @@ input[type="number"]::-webkit-inner-spin-button,
           window.scrollTo({ top: 0, behavior: 'smooth' });
         } else {
           var err = await res.json().catch(function() { return {}; });
-          throw new Error(err.error || '送信エラー');
+          var sendErr = new Error(err.error || '送信エラー');
+          // 応募資格の確認で止まった場合は、サーバーの案内文をそのまま見せる
+          if (err.status) sendErr.userMessage = err.error;
+          throw sendErr;
         }
       } catch (err) {
+        console.error('送信エラー', err);
         closeConfirmScreen();
-        errorMsg.textContent = '❌ エラー: ' + err.message;
+        errorMsg.textContent = '❌ ' + (err.userMessage || '送信できませんでした。入力内容は残っています。もう一度送信してください。');
         errorMsg.style.display = 'block';
         errorMsg.scrollIntoView({ behavior: 'smooth', block: 'center' });
         btn.disabled = false;
-        btn.textContent = '送信する 📩';
+        btn.textContent = submitLabel(survey);
       }
     }
 
@@ -1293,7 +1302,8 @@ input[type="number"]::-webkit-inner-spin-button,
         }
       } catch (e) {
         uploadingCount = Math.max(0, uploadingCount - 1);
-        if (statusEl) { statusEl.textContent = '❌ ' + e.message; statusEl.className = 'file-upload-status error'; }
+        console.error('ファイルのアップロードエラー', e);
+        if (statusEl) { statusEl.textContent = '❌ ファイルを送れませんでした。通信状況を確認して、もう一度選び直してください。'; statusEl.className = 'file-upload-status error'; }
       }
     }
     // input をリセットして同じファイルを再選択できるように
@@ -1332,7 +1342,7 @@ input[type="number"]::-webkit-inner-spin-button,
 
   async function init() {
     if (!SURVEY_ID || !TENANT) {
-      renderError('⚠️', 'URLが正しくありません', 'アンケートIDとテナントIDが必要です。', '');
+      renderError('⚠️', 'URLが正しくありません', 'URLが途中で切れている可能性があります。届いたURLをもう一度開いてください。', '');
       return;
     }
     try {
@@ -1342,7 +1352,11 @@ input[type="number"]::-webkit-inner-spin-button,
         fetch(BASE_URL + '/api/tenantsettings?tenant=' + TENANT + '&surveyId=' + SURVEY_ID)
       ]);
 
-      if (!surveyRes.ok) throw new Error('アンケートが見つかりません');
+      // 削除されたアンケートなど、URLの先が無い場合は「時間をおいて」とは案内しない
+      if (!surveyRes.ok) {
+        renderError('⚠️', 'このアンケートは見つかりません', '削除されたか、URLが間違っている可能性があります。届いたURLをご確認ください。', '');
+        return;
+      }
       var survey = await surveyRes.json();
       var settings = await settingsRes.json().catch(function() { return {}; });
 
@@ -1363,7 +1377,8 @@ input[type="number"]::-webkit-inner-spin-button,
         renderPeriodError(status, startDate, endDate);
       }
     } catch (e) {
-      renderError('⚠️', '読み込みエラー', e.message, '');
+      console.error('読み込みエラー', e);
+      renderError('⚠️', '読み込めませんでした', '時間をおいてページを開き直してください。', '');
     }
   }
 

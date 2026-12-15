@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ダイアナゴールデンプロポーションアワード 応募状況確認</title>
+  <title>ダイアナゴールデンプロポーションアワード 応募状況（サロン別）</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💎</text></svg>">
   <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.38.3/lib/msal-browser.min.js"></script>
   <style>
@@ -173,7 +173,7 @@
 <!-- ============ ローディング ============ -->
 <div id="loadingScreen">
   <div class="spinner"></div>
-  <div class="loading-text" id="loadingText">読み込んでいます...</div>
+  <div class="loading-text" id="loadingText">読み込み中...</div>
 </div>
 
 <!-- ============ ログイン ============ -->
@@ -182,7 +182,7 @@
     <div class="login-head">
       <div class="login-mark">💎</div>
       <div class="login-brand">DIANA</div>
-      <div class="login-title">ゴールデンプロポーションアワード<br>応募状況確認</div>
+      <div class="login-title">ゴールデンプロポーションアワード<br>応募状況（サロン別）</div>
       <div class="login-sub">サロン別の応募状況をご確認いただけます</div>
     </div>
     <div class="login-body">
@@ -210,7 +210,7 @@
   <div class="topbar">
     <div class="topbar-left">
       <span>💎</span>
-      <h1><span class="h1-long">ゴールデンプロポーションアワード </span>応募状況</h1>
+      <h1><span class="h1-long">ゴールデンプロポーションアワード </span>応募状況（サロン別）</h1>
     </div>
     <div class="topbar-right">
       <span class="user-badge" id="userBadge">-</span>
@@ -226,8 +226,8 @@
       <div class="bar">
         <label>🏢 サロンコード</label>
         <input type="text" class="txt" id="salonInput" inputmode="numeric" pattern="[0-9]*" maxlength="5" placeholder="00000">
-        <button class="btn btn-primary" onclick="applySalon()">表示</button>
-        <span class="note" id="salonNote">空欄のまま「表示」を押すと全サロン分を表示します。</span>
+        <button class="btn btn-primary" onclick="applySalon()">表示する</button>
+        <span class="note" id="salonNote">サロンコードを空欄のまま押すと、全サロン分を表示します。</span>
       </div>
     </div>
 
@@ -236,7 +236,7 @@
       <div class="bar">
         <label>🏆 コンテスト</label>
         <select id="contestSelect" onchange="onContestChange()"></select>
-        <button class="btn btn-light ml-auto" onclick="loadEntries(true)">🔄 更新</button>
+        <button class="btn btn-light ml-auto" onclick="loadEntries(true)">🔄 再読み込み</button>
       </div>
     </div>
 
@@ -251,10 +251,10 @@
         <select id="fGender" onchange="applyFilter()" style="display:none"></select>
         <select id="fStatus" onchange="applyFilter()">
           <option value="">提出状況（すべて）</option>
-          <option value="complete">✅ 両方提出済</option>
-          <option value="member_only">👤 チーフ未提出</option>
-          <option value="chief_only">👑 メンバー未提出</option>
-          <option value="unkeyed">⚠️ 要確認</option>
+          <option value="complete">✅ 両方提出済み</option>
+          <option value="member_only">⏳ チーフの提出待ち</option>
+          <option value="chief_only">⏳ メンバーの提出待ち</option>
+          <option value="unkeyed">⚠️ ダイアナコード未入力</option>
         </select>
         <button class="btn btn-light" onclick="clearFilter()">クリア</button>
         <span class="filter-count" id="filterCount"></span>
@@ -264,8 +264,8 @@
     <div id="dataArea" style="display:none">
       <div class="sum-row">
         <div class="sum-card"><div class="lbl">応募者数</div><div class="val" id="cntTotal">0</div><div class="sub">名</div></div>
-        <div class="sum-card"><div class="lbl">両方提出済</div><div class="val" id="cntComplete" style="color:#2e7d32">0</div><div class="sub">名</div></div>
-        <div class="sum-card"><div class="lbl">未完了</div><div class="val" id="cntPending" style="color:#e65100">0</div><div class="sub" id="cntPendingSub">-</div></div>
+        <div class="sum-card"><div class="lbl">両方提出済み</div><div class="val" id="cntComplete" style="color:#2e7d32">0</div><div class="sub">名</div></div>
+        <div class="sum-card"><div class="lbl">提出待ち</div><div class="val" id="cntPending" style="color:#e65100">0</div><div class="sub" id="cntPendingSub">-</div></div>
       </div>
       <div class="grid" id="appGrid"></div>
     </div>
@@ -312,11 +312,11 @@ const CHIEF_AUTHORITY = 'https://' + CIAM_DOMAIN + '.ciamlogin.com/' + CHIEF_TEN
 const CHIEF_KNOWN_AUTHORITIES = [CIAM_DOMAIN + '.ciamlogin.com'];
 
 const STATUS_META = {
-  complete:    { label: '両方提出済',     icon: '✅', color: '#2e7d32', bg: '#eafaf0', bd: '#b7e4c7' },
-  member_only: { label: 'チーフ未提出',   icon: '👤', color: '#e65100', bg: '#fff5e6', bd: '#ffcc80' },
-  chief_only:  { label: 'メンバー未提出', icon: '👑', color: '#0d47a1', bg: '#e8f1fc', bd: '#a9c9f0' },
-  unkeyed:     { label: '要確認',         icon: '⚠️', color: '#b71c1c', bg: '#fdeceb', bd: '#f5b7b1' },
-  single:      { label: '提出済',         icon: '📄', color: '#555',    bg: '#f2f2f2', bd: '#ddd' }
+  complete:    { label: '両方提出済み',   icon: '✅', color: '#2e7d32', bg: '#eafaf0', bd: '#b7e4c7' },
+  member_only: { label: 'チーフの提出待ち', icon: '⏳', color: '#e65100', bg: '#fff5e6', bd: '#ffcc80' },
+  chief_only:  { label: 'メンバーの提出待ち', icon: '⏳', color: '#0d47a1', bg: '#e8f1fc', bd: '#a9c9f0' },
+  unkeyed:     { label: 'ダイアナコード未入力', icon: '⚠️', color: '#b71c1c', bg: '#fdeceb', bd: '#f5b7b1' },
+  single:      { label: '提出済み',       icon: '📄', color: '#555',    bg: '#f2f2f2', bd: '#ddd' }
 };
 
 // ============================================================
@@ -449,7 +449,8 @@ async function handleAuthFailure(e, mode) {
   sessionStorage.removeItem('apiToken');
   clearMsalInteractionState();
   showLogin();
-  showLoginError('ログインできませんでした。\n' + (e && e.message ? e.message : String(e)));
+  console.error('ログインエラー', e);
+  showLoginError('ログインできませんでした。もう一度お試しください。');
 }
 function isInteractionInProgress(e) {
   const msg = ((e && (e.errorCode || '')) + ' ' + (e && e.message ? e.message : String(e))).toLowerCase();
@@ -559,7 +560,7 @@ async function loadEntries(forceRefresh) {
     if (salon) path += '&salon=' + encodeURIComponent(salon);
   }
 
-  showEmpty('読み込んでいます...');
+  showEmpty('読み込み中...');
   try {
     const data = await apiGet(path);
     entries = data.entries || [];
@@ -680,7 +681,7 @@ function renderList() {
   document.getElementById('cntTotal').textContent = filtered.length;
   document.getElementById('cntComplete').textContent = complete;
   document.getElementById('cntPending').textContent = memberOnly + chiefOnly;
-  document.getElementById('cntPendingSub').textContent = 'チーフ未' + memberOnly + ' / メンバー未' + chiefOnly;
+  document.getElementById('cntPendingSub').textContent = 'チーフ待ち ' + memberOnly + '名・メンバー待ち ' + chiefOnly + '名';
 
   // 社員が全サロン分を見ているときだけ、カードにサロンコードを出す
   const allSalons = myRole === 'staff' && !mySalon;
@@ -699,7 +700,6 @@ function renderList() {
       +   (kanaOf(e) ? '<div class="app-kana">' + esc(kanaOf(e)) + '</div>' : '')
       + '</div>'
       + '<div class="app-body">'
-      +   row('氏名カナ', kanaOf(e) || '-')
       +   (allSalons ? row('サロンコード', e.salonCode || '不明') : '')
       +   row('ダイアナコード', e.memberCode || '-')
       +   row('提出日', fmtDateTime(e.createdAt))
@@ -794,14 +794,14 @@ function renderDetail() {
   if (shorts.length > 0) {
     html += '<div class="ans-grid">' + shorts.map(function(a) {
       return '<div class="ans-item"' + (a.mismatch ? ' style="border:1.5px solid #ffcc80;background:#fff8e6;"' : '') + '>'
-           + '<div class="ans-lbl">' + esc(a.label) + (a.mismatch ? ' <span style="color:#e65100;">⚠️ 相違</span>' : '') + '</div>'
+           + '<div class="ans-lbl">' + esc(a.label) + (a.mismatch ? ' <span style="color:#e65100;">⚠️ メンバーの回答と違います</span>' : '') + '</div>'
            + '<div class="ans-val">' + (a.value ? esc(a.value) : '<span style="color:#c8c8c8">未入力</span>') + '</div></div>';
     }).join('') + '</div>';
   }
   if (longs.length > 0) {
     html += '<div style="margin-top:10px">' + longs.map(function(a) {
       return '<div class="ans-long"' + (a.mismatch ? ' style="border:1.5px solid #ffcc80;background:#fff8e6;"' : '') + '>'
-           + '<div class="ans-lbl">' + esc(a.label) + (a.mismatch ? ' <span style="color:#e65100;">⚠️ メンバー回答と相違</span>' : '') + '</div>'
+           + '<div class="ans-lbl">' + esc(a.label) + (a.mismatch ? ' <span style="color:#e65100;">⚠️ メンバーの回答と違います</span>' : '') + '</div>'
            + '<div class="ans-val">' + (a.value ? esc(a.value) : '<span style="color:#c8c8c8">未入力</span>') + '</div></div>';
     }).join('') + '</div>';
   }
@@ -881,7 +881,7 @@ function gpChip(e) {
     return '<span class="chip" style="background:#eafaf0;border:1px solid #b7e4c7;color:#2e7d32">✅ GP倶楽部</span>';
   }
   if (e.gpClub === false) {
-    return '<span class="chip" style="background:#fff3e0;border:1px solid #ffcc80;color:#e65100">GP倶楽部なし</span>';
+    return '<span class="chip" style="background:#f2f2f2;border:1px solid #ddd;color:#666">GP倶楽部なし</span>';
   }
   return '';
 }
