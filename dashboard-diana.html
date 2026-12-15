@@ -1642,7 +1642,10 @@
         '<div class="survey-item-title">' + s.title +
         '<span class="' + (isActive ? 'badge-active' : 'badge-inactive') + '">' + (isActive ? '公開中' : '非公開') + '</span>' + contestBadge + '</div>' +
         '<div class="survey-item-meta">作成日：' + date + '　質問数：' + qCount + '件　回答数：<span id="cnt_' + s.id + '" style="color:#7B4F6E;font-weight:bold">...</span>件</div>' +
-        '</div><div class="survey-item-actions">' + contestLink +
+        '</div><div class="survey-item-actions">' +
+        // 回答する人が見る画面を、ダッシュボードを残したまま別のタブで開く
+        '<a href="' + esc('/survey.html?id=' + encodeURIComponent(s.id) + '&tenant=' + TENANT) + '" target="_blank" rel="noopener" class="btn btn-secondary btn-sm" style="text-decoration:none;display:inline-flex;align-items:center;" title="回答画面を新しいタブで開きます">🔗 回答画面</a>' +
+        contestLink +
         '<button class="btn btn-sm" style="' + (isActive ? 'background:#f39c12;color:white' : 'background:#27ae60;color:white') + ';min-width:76px" onclick="toggleActive(\'' + s.id + '\')">' + (isActive ? '⏸ 非公開' : '▶ 公開') + '</button>' +
         '<button class="btn btn-secondary btn-sm" onclick="duplicateSurvey(\'' + s.id + '\')">📋 複製</button>' +
         '<button class="btn btn-primary btn-sm" onclick="selectSurveyFromList(\'' + s.id + '\')">編集・確認</button>' +
