@@ -21,9 +21,6 @@
     .topbar { background: #7B4F6E; color: white; padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
     .topbar h1 { font-size: 18px; white-space: nowrap; }
     .topbar-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-    .topbar-select-wrap { position: relative; display: inline-block; }
-    .topbar-select-wrap::after { content: '▽'; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: #666; font-size: 10px; pointer-events: none; }
-    .topbar select { padding: 8px 28px 8px 12px; border-radius: 6px; border: none; font-size: 14px; background: rgba(255,255,255,0.9); color: #333; min-width: 200px; -webkit-appearance: none; appearance: none; }
     .topbar .logout { background: rgba(255,255,255,0.2); border: none; color: white; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 14px; white-space: nowrap; }
     .main { padding: 24px; max-width: 1200px; margin: 0 auto; }
     .tabs { display: flex; gap: 4px; margin-bottom: 24px; border-bottom: 2px solid #ddd; flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
@@ -31,7 +28,12 @@
     .tab-btn { padding: 8px 12px; border: none; background: none; font-size: 12px; font-weight: bold; color: #888; cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -2px; white-space: nowrap; }
     .tab-btn.active { color: #7B4F6E; border-bottom-color: #7B4F6E; }
     .tab-btn:hover { color: #7B4F6E; }
-    .tab-btn:disabled { color: #ccc; cursor: not-allowed; }
+    .topbar h1 a { color: inherit; text-decoration: none; cursor: pointer; }
+    /* アンケートを開いているときの見出し（戻るボタン＋アンケート名） */
+    .survey-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+    .back-link { background: white; border: 1.5px solid #ddd; color: #7B4F6E; padding: 7px 14px; border-radius: 6px; font-size: 13px; font-weight: bold; cursor: pointer; white-space: nowrap; }
+    .back-link:hover { border-color: #7B4F6E; background: #faf3f8; }
+    .survey-head-title { font-size: 18px; font-weight: bold; color: #333; word-break: break-word; }
     /* 確認ウィンドウ（ブラウザの confirm の代わり） */
     .cd-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 3000; display: flex; align-items: center; justify-content: center; padding: 20px; animation: cdFade .18s ease-out; }
     .cd-box { background: white; border-radius: 14px; width: 100%; max-width: 400px; box-shadow: 0 12px 40px rgba(0,0,0,0.25); padding: 28px 24px 20px; text-align: center; animation: cdPop .22s cubic-bezier(.2,.9,.3,1.3); }
@@ -278,30 +280,39 @@
     </div>
     <div id="dashContent">
   <div class="topbar">
-    <h1>📋 Diana ダッシュボード</h1>
+    <h1><a onclick="goHome()" title="アンケート一覧に戻る">📋 Diana ダッシュボード</a></h1>
     <div class="topbar-right">
-      <div class="topbar-select-wrap"><select id="surveySelect" onchange="onSurveyChange()">
-        <option value="">アンケートを選択...</option>
-      </select></div>
       <a href="/diana-contest-viewer" target="_blank" style="background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.4);color:white;padding:8px 14px;border-radius:6px;font-size:13px;font-weight:bold;text-decoration:none;white-space:nowrap;">🏆 アワード閲覧</a>
       <a href="/chief-contest" target="_blank" title="サロン別の応募状況を確認します（社員としてログインしてください）" style="background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.4);color:white;padding:8px 14px;border-radius:6px;font-size:13px;font-weight:bold;text-decoration:none;white-space:nowrap;">👑 サロン別確認</a>
       <button class="logout" onclick="doLogout()">ログアウト</button>
     </div>
   </div>
   <div class="main">
-    <div class="tabs">
-      <button class="tab-btn needs-survey" onclick="switchTab('responses')" disabled title="上のドロップダウンからアンケートを選択すると使えます">📊 回答データ</button>
-      <button class="tab-btn needs-survey" onclick="switchTab('builder')" disabled title="上のドロップダウンからアンケートを選択すると使えます">⚙️ アンケート設定</button>
-      <button class="tab-btn active" onclick="switchTab('surveys')">📋 アンケート管理</button>
-      <button class="tab-btn" onclick="switchTab('email')">📧 メール設定</button>
-      <button class="tab-btn" onclick="switchTab('emaillog')">📨 メール送信ログ</button>
-      <button class="tab-btn" onclick="switchTab('report')">📅 定期レポート</button>
+    <!-- 一覧画面のタブ（アンケート全体について） -->
+    <div id="homeNav">
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('surveys')">📋 アンケート一覧</button>
+        <button class="tab-btn" onclick="switchTab('emaillog')">📨 メール送信ログ</button>
+        <button class="tab-btn" onclick="switchTab('report')">📅 定期レポート</button>
+      </div>
+    </div>
+    <!-- アンケート画面のタブ（開いている1つのアンケートについて） -->
+    <div id="surveyNav" style="display:none">
+      <div class="survey-head">
+        <button type="button" class="back-link" onclick="goHome()">← アンケート一覧に戻る</button>
+        <span class="survey-head-title" id="surveyHeadTitle"></span>
+        <span id="surveyHeadBadge"></span>
+      </div>
+      <div class="tabs">
+        <button class="tab-btn" onclick="switchTab('responses')">📊 回答データ</button>
+        <button class="tab-btn" onclick="switchTab('builder')">⚙️ アンケート設定</button>
+        <button class="tab-btn" onclick="switchTab('email')">📧 お礼メール</button>
+      </div>
     </div>
 
     <!-- タブ1: 回答データ -->
     <div id="tab-responses" class="tab-content">
-      <div id="noSurveyMsg" class="panel" style="text-align:center;color:#888;">上のドロップダウンからアンケートを選択してください</div>
-      <div id="responseContent" style="display:none">
+      <div id="responseContent">
         <div class="summary" id="summaryArea"></div>
 
         <!-- グラフ（サマリー直後） -->
@@ -341,8 +352,7 @@
 
     <!-- タブ2: アンケート設定 -->
     <div id="tab-builder" class="tab-content">
-      <div id="noSurveyMsg2" class="panel" style="text-align:center;color:#888;">上のドロップダウンからアンケートを選択してください</div>
-      <div id="builderContent" style="display:none">
+      <div id="builderContent">
         <div class="panel">
           <h2>📝 基本情報</h2>
           <div class="builder-form">
@@ -606,46 +616,13 @@
 
 
 
-    <!-- タブ: 診断ログ -->
-    <div id="tab-diaglog" class="tab-content">
-      <div class="panel">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px">
-          <h2 style="margin-bottom:0">📊 診断結果ログ</h2>
-          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-            <select id="diagLogFilter" style="padding:7px 12px;border:1.5px solid #ddd;border-radius:6px;font-size:13px;background:white" onchange="filterDiagLogs()">
-              <option value="">すべての診断</option>
-            </select>
-            <button class="btn btn-primary btn-sm" onclick="loadAllDiagLogs()">🔄 更新</button>
-          </div>
-        </div>
-        <div class="summary" id="diagLogAllSummary" style="margin-bottom:16px"></div>
-        <div class="table-wrap">
-          <div class="table-scroll">
-            <table>
-              <thead><tr><th>日時</th><th>診断名</th><th>結果タイプ</th></tr></thead>
-              <tbody id="diagLogAllBody"><tr><td colspan="3" class="loading">更新ボタンを押すと読み込みます</td></tr></tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    </div>
-
-
 
     <!-- タブ: メール設定 -->
     <div id="tab-email" class="tab-content">
       <div class="panel">
         <h2>📧 お礼メール設定</h2>
         <p style="font-size:13px;color:#666;margin-bottom:20px">アンケートにメールアドレス項目がある場合、回答送信時に自動でお礼メールを送信します。アンケートごとに文面を設定できます。</p>
-        <div class="form-group" style="margin-bottom:20px">
-          <label>設定対象のアンケート</label>
-          <div class="select-wrap">
-            <select id="emailSurveySelect" onchange="loadEmailSettings()">
-              <option value="">アンケートを選択してください</option>
-            </select>
-          </div>
-        </div>
-        <div id="emailSettingsForm" style="display:none">
+        <div id="emailSettingsForm">
           <div style="background:#f0f4f0;border-radius:8px;padding:12px 16px;margin-bottom:20px;font-size:13px;color:#555">
             <strong>📌 動作について</strong><br>
             回答の中にメールアドレス形式の入力がある場合、そのアドレス宛に自動送信されます。メール送信が失敗しても回答の保存には影響しません。
@@ -677,9 +654,6 @@
             <button class="btn btn-primary" onclick="saveEmailSettings()">💾 メール設定を保存</button>
             <div class="status-msg" id="emailStatus"></div>
           </div>
-        </div>
-        <div id="emailNoSurvey" style="text-align:center;color:#888;padding:30px">
-          上のドロップダウンからアンケートを選択してください
         </div>
       </div>
     </div>
@@ -789,7 +763,7 @@
         </div>
       </div>
     </div>
-    <!-- タブ3: アンケート管理 -->
+    <!-- タブ: アンケート一覧 -->
     <div id="tab-surveys" class="tab-content active">
       <div class="panel">
         <h2>📋 アンケート一覧</h2>
@@ -1129,13 +1103,11 @@
     if (logoutBtn && user) logoutBtn.title = user;
     await acquireApiToken();
     await loadSurveys();
-    renderSurveyList();   // 最初はアンケート管理タブを開く
+    goHome();   // 最初はアンケート一覧を開く
   }
   function doLogout() { msalLogout(); }
 
   function switchTab(name) {
-    var tabBtn = document.querySelector('[onclick="switchTab(\'' + name + '\')"]');
-    if (tabBtn && tabBtn.disabled) return;
     document.querySelectorAll('.tab-btn').forEach(function(b) { b.classList.remove('active'); });
     document.querySelectorAll('.tab-content').forEach(function(c) { c.classList.remove('active'); });
     document.querySelector('[onclick="switchTab(\'' + name + '\')"]').classList.add('active');
@@ -1151,45 +1123,48 @@
       var res = await fetch(BASE_URL + '/api/surveys?tenant=' + TENANT);
       if (!res.ok) throw new Error('取得失敗');
       allSurveys = await res.json();
-      var sel = document.getElementById('surveySelect');
-      sel.innerHTML = '<option value="">アンケートを選択...</option>';
-      allSurveys.forEach(function(s) {
-        var opt = document.createElement('option');
-        opt.value = s.id;
-        opt.textContent = s.title + (s.active === false ? ' （非公開）' : '');
-        sel.appendChild(opt);
-      });
+      if (currentSurvey) renderSurveyHead();
     } catch (e) { console.error(e); }
   }
 
-  function onSurveyChange() {
-    var id = document.getElementById('surveySelect').value;
-    // 回答データ・アンケート設定は、アンケートを選ぶまで押せない
-    document.querySelectorAll('.tab-btn.needs-survey').forEach(function(b) { b.disabled = !id; });
-    if (!id) {
-      currentSurvey = null;
-      // 開いていたタブが使えなくなった場合は、アンケート管理に戻す
-      var activeBtn = document.querySelector('.tab-btn.active');
-      if (activeBtn && activeBtn.disabled) switchTab('surveys');
-      document.getElementById('noSurveyMsg').style.display = '';
-      document.getElementById('responseContent').style.display = 'none';
-      document.getElementById('noSurveyMsg2').style.display = '';
-      document.getElementById('builderContent').style.display = 'none';
-      document.getElementById('currentPeriod').textContent = '読み込み中...';
-      document.title = 'Diana ダッシュボード';
-      return;
-    }
-    currentSurvey = allSurveys.find(function(s) { return s.id === id; });
-    document.title = currentSurvey.title + ' - dianaアンケート';
-    document.getElementById('noSurveyMsg').style.display = 'none';
-    document.getElementById('responseContent').style.display = 'block';
-    document.getElementById('noSurveyMsg2').style.display = 'none';
-    document.getElementById('builderContent').style.display = 'block';
+  // ── 画面の切り替え ──────────────────────────────
+  // 一覧画面：アンケート一覧・メール送信ログ・定期レポート（アンケート全体について）
+  // アンケート画面：回答データ・アンケート設定・お礼メール（開いている1つのアンケートについて）
+  function goHome() {
+    currentSurvey = null;
+    document.getElementById('surveyNav').style.display = 'none';
+    document.getElementById('homeNav').style.display = '';
+    document.getElementById('currentPeriod').textContent = '読み込み中...';
+    document.title = 'Diana ダッシュボード';
+    switchTab('surveys');
+    window.scrollTo(0, 0);
+  }
+
+  // アンケートを開く。tab を省略すると回答データを開く
+  function openSurvey(id, tab) {
+    var s = allSurveys.find(function(x) { return x.id === id; });
+    if (!s) return;
+    currentSurvey = s;
+    document.getElementById('homeNav').style.display = 'none';
+    document.getElementById('surveyNav').style.display = '';
+    renderSurveyHead();
     clearFilter();
     loadBuilderData();
     fetchPeriod();
     fetchDesignSettings();
     setTimeout(function() { fetchResponses(); }, 100);
+    switchTab(tab || 'responses');
+    window.scrollTo(0, 0);
+  }
+
+  // アンケート画面の見出し（アンケート名と公開状態）
+  function renderSurveyHead() {
+    if (!currentSurvey) return;
+    var isActive = currentSurvey.active !== false;
+    document.getElementById('surveyHeadTitle').textContent = currentSurvey.title || '';
+    document.getElementById('surveyHeadBadge').innerHTML =
+      '<span class="' + (isActive ? 'badge-active' : 'badge-inactive') + '">' + (isActive ? '公開中' : '非公開') + '</span>';
+    document.title = currentSurvey.title + ' - dianaアンケート';
   }
 
   function loadBuilderData() {
@@ -1676,9 +1651,7 @@
   }
 
   function selectSurveyFromList(id) {
-    document.getElementById('surveySelect').value = id;
-    onSurveyChange();
-    switchTab('responses');
+    openSurvey(id, 'responses');
   }
 
   function openCreateSurvey() {
@@ -1697,9 +1670,7 @@
         var newSurvey = await res.json();
         closeModal('createSurveyModal');
         await loadSurveys();
-        document.getElementById('surveySelect').value = newSurvey.id;
-        onSurveyChange();
-        switchTab('builder');
+        openSurvey(newSurvey.id, 'builder');   // 作ったばかりで設問がないので、設定から始める
       } else { alert('作成に失敗しました'); }
     } catch (e) { alert('エラー: ' + e.message); }
   }
@@ -1731,7 +1702,6 @@
       var res = await apiFetch(BASE_URL + '/api/surveys?id=' + id + '&tenant=' + TENANT, { method: 'DELETE' });
       if (res.ok) {
         allSurveys = allSurveys.filter(function(s) { return s.id !== id; });
-        if (currentSurvey && currentSurvey.id === id) { currentSurvey = null; document.getElementById('surveySelect').value = ''; onSurveyChange(); }
         renderSurveyList(); loadSurveys();
       } else { alert('削除に失敗しました'); }
     } catch (e) { alert('エラー: ' + e.message); }
@@ -2212,32 +2182,12 @@
   // 📧 メール設定
   // ============================================================
   function initEmailTab() {
-    var sel = document.getElementById('emailSurveySelect');
-    sel.innerHTML = '<option value="">アンケートを選択してください</option>';
-    allSurveys.forEach(function(s) {
-      var opt = document.createElement('option');
-      opt.value = s.id;
-      opt.textContent = s.title;
-      sel.appendChild(opt);
-    });
-    if (currentSurvey) {
-      sel.value = currentSurvey.id;
-      loadEmailSettings();
-    } else {
-      document.getElementById('emailSettingsForm').style.display = 'none';
-      document.getElementById('emailNoSurvey').style.display = 'block';
-    }
+    loadEmailSettings();
   }
 
   async function loadEmailSettings() {
-    var surveyId = document.getElementById('emailSurveySelect').value;
-    if (!surveyId) {
-      document.getElementById('emailSettingsForm').style.display = 'none';
-      document.getElementById('emailNoSurvey').style.display = 'block';
-      return;
-    }
-    document.getElementById('emailSettingsForm').style.display = 'block';
-    document.getElementById('emailNoSurvey').style.display = 'none';
+    if (!currentSurvey) return;
+    var surveyId = currentSurvey.id;
     try {
       var res = await apiFetch(BASE_URL + '/api/emailsettings?tenant=' + TENANT + '&surveyId=' + surveyId);
       var settings = res.ok ? await res.json() : { emailEnabled: false };
@@ -2256,8 +2206,8 @@
   }
 
   async function saveEmailSettings() {
-    var surveyId = document.getElementById('emailSurveySelect').value;
-    if (!surveyId) { alert('アンケートを選択してください'); return; }
+    if (!currentSurvey) return;
+    var surveyId = currentSurvey.id;
     try {
       var res = await apiFetch(BASE_URL + '/api/emailsettings', {
         method: 'POST',
