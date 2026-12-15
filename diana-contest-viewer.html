@@ -611,6 +611,14 @@ async function initMsal() {
       const accounts = msalInstance.getAllAccounts();
       if (accounts.length > 0) currentAccount = accounts[0];
     }
+    // このタブでまだサインインしていなくても、ポータルなど別のタブで Microsoft に
+    // サインイン済みなら、ボタンを押さずに入れるよう裏で確かめる（できなければサインイン画面のまま）
+    if (!currentAccount) {
+      try {
+        const silent = await msalInstance.ssoSilent({ scopes: ['User.Read', 'GroupMember.Read.All'] });
+        if (silent && silent.account) currentAccount = silent.account;
+      } catch (e) {}
+    }
     // 初期化完了後にログインボタンを有効化
     const btn = document.getElementById('loginBtn');
     if (btn) { btn.disabled = false; btn.style.opacity = '1'; btn.style.cursor = 'pointer'; }

@@ -271,6 +271,14 @@
       try {
         var instance = await initMsal();
         var accounts = instance.getAllAccounts();
+        // このタブでまだサインインしていなくても、ポータルなど別のタブで Microsoft に
+        // サインイン済みなら、ボタンを押さずに入れるよう裏で確かめる（できなければサインイン画面のまま）
+        if (accounts.length === 0) {
+          try {
+            var silent = await instance.ssoSilent({ scopes: ["User.Read"] });
+            if (silent && silent.account) accounts = [silent.account];
+          } catch(e) {}
+        }
         if (accounts.length > 0) {
           sessionStorage.setItem('msalUser', accounts[0].name || accounts[0].username);
           if (typeof showDashboard === 'function') showDashboard();
