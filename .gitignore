@@ -4,3 +4,5 @@ api/node_modules/
 local.settings.json
 api/.env
 api/local.settings.json
+# 実在の会員データを含むテスト用ファイル（コミットしない）
+local-test/
