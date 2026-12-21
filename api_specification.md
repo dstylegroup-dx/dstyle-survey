@@ -472,6 +472,28 @@ x-admin-token: {TOKEN}
 
 ---
 
+### 出場者データ 審査シート（/contest-judge・/contest-judge-admin）
+
+審査員ページは共通パスワードと審査員の名前で、社員ページは全社連絡用グループの社員だけが使えます。
+表の組み立て（会員DBの読み取り・購入金額の集計）は `api/src/judge-sheet.js` にあります。
+
+| メソッド・パス | 認証 | 内容 |
+|---|---|---|
+| `POST /api/judge-auth` | なし | `{ passphrase, name }` を照合し、審査員のトークンを発行（8時間）。間違いは同じIPから10分に20回まで |
+| `GET /api/judge-sheet` | 審査員 | 公開中の大会の表と、その審査員が付けたマーク `{ contest, columns, products, rows, marks }` |
+| `POST /api/judge-mark` | 審査員 | `{ contestId, marks: { 行のキー: "✿"〜"△" または "" } }` をまとめて保存 |
+| `POST /api/judge-admin-auth` | なし | DSHテナントのIDトークンを検証し、全社連絡用グループの人に社員トークンを発行 |
+| `POST /api/judge-admin/preview` | 社員 | Excelの内容と大会の日付・集計期間から表を組み立てて返す（保存しない） |
+| `POST /api/judge-admin/publish` | 社員 | 表を公開する。`mode: "new"` 新しい大会／`"replace"` 公開中の大会を差し替え（マークは残る） |
+| `POST /api/judge-admin/refresh` | 社員 | 公開中の大会の会員DBの値を取り直す |
+| `GET /api/judge-admin/contests` | 社員 | 大会の一覧と公開中の大会のID |
+| `GET /api/judge-admin/results?contestId=` | 社員 | 審査員ごとのマーク |
+| `POST /api/judge-admin/merge` | 社員 | `{ contestId, from: [キー], to: キー }` 審査員の名前を1つにまとめる |
+
+Cosmos DB にはパーティションキー `tenant = "judge"` で、`judge_contest`（大会と表の行）、`judge_current`（公開中の大会）、`judge_mark`（大会×審査員×出場者のマーク）を保存します。
+
+---
+
 ## 5. エラーレスポンス一覧
 
 ```json
@@ -557,6 +579,7 @@ x-admin-token: {TOKEN}
 | `COSMOS_DATABASE` | ✅ | データベース名（`dstyle-survey`） |
 | `COSMOS_CONTAINER` | ✅ | コンテナ名（`logs`） |
 | `ADMIN_PASSWORD_{TENANT}` | ✅ | テナントごとのパスワード |
+| `JUDGE_PASSPHRASE` | ✅ | 審査シート（審査員ページ）の共通パスワード。大文字・小文字、全角・半角、空白の違いは区別しない |
 
 **命名規則：**
 ```

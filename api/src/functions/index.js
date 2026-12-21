@@ -3264,3 +3264,418 @@ app.http('entryCheck', {
         }
     }
 });
+
+// ====================================================
+// 🏅 出場者データ 審査シート
+//
+// ・社員ページ（/contest-judge-admin）：Excelを取り込み、会員DBの値を埋めて公開する。
+//   入れるのは全社連絡用グループの社員だけ（POST /api/judge-admin-auth でトークンを発行）
+// ・審査員ページ（/contest-judge）：共通パスフレーズ（環境変数 JUDGE_PASSPHRASE）と
+//   審査員の名前でログインし、公開中の大会の出場者に審査マークを付ける
+//
+// Cosmos DB のドキュメント（パーティションキー tenant = 'judge'）
+//   judge_contest：大会（公開した時点の表の行を丸ごと持つ）
+//   judge_current：審査員ページに出す大会（id: 'judge_current'）
+//   judge_mark   ：審査マーク（大会 × 審査員 × 出場者で1件）
+// ====================================================
+const judgeSheet = require('../judge-sheet');
+const JUDGE_PK = 'judge';
+const JUDGE_ADMIN_GROUP = '84b52c84-a162-43e0-a4be-30bc13ff36b0';   // 全社連絡用
+const JUDGE_MARKS = ['✿', '◎', '○', '●', '△'];
+
+// パスフレーズ：大文字・小文字、全角・半角、空白の違いは区別しない
+function normalizePassphrase(v) {
+    return String(v == null ? '' : v).normalize('NFKC').replace(/\s/g, '').toLowerCase();
+}
+// 審査員の名前：空白、全角・半角、ひらがな・カタカナの違いは同じ人として扱う
+function judgeKeyOf(name) {
+    return String(name == null ? '' : name).normalize('NFKC')
+        .replace(/[\s　・･]/g, '')
+        .replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60))
+        .toLowerCase();
+}
+const judgeHash = s => crypto.createHash('sha256').update(String(s)).digest('hex').slice(0, 16);
+
+// パスフレーズの入力間違いの回数（IPごと。10分に20回まで）
+// 会場では審査員全員が同じ回線（同じIP）から入るため、少なすぎると全員が締め出される
+const _judgeFails = new Map();
+function judgeLocked(ip) {
+    const r = _judgeFails.get(ip);
+    return !!(r && r.count >= 20 && r.resetAt > Date.now());
+}
+function judgeFailed(ip) {
+    const now = Date.now();
+    const r = _judgeFails.get(ip);
+    if (!r || r.resetAt < now) _judgeFails.set(ip, { count: 1, resetAt: now + 10 * 60 * 1000 });
+    else r.count++;
+    if (_judgeFails.size > 5000) _judgeFails.clear();
+}
+
+async function judgeLog(result, ip, meta) {
+    try {
+        const container = await getContainer();
+        await container.items.create(Object.assign({
+            id: crypto.randomUUID(), docType: 'access_log', tenant: 'judge', app: 'contest-judge',
+            result, ip, createdAt: new Date().toISOString()
+        }, meta || {})).catch(() => {});
+    } catch (e) {}
+}
+
+async function judgeRead(container, id) {
+    try { const { resource } = await container.item(id, JUDGE_PK).read(); return resource || null; }
+    catch (e) { if (e.code === 404) return null; throw e; }
+}
+async function judgeCurrentContest(container) {
+    const cur = await judgeRead(container, 'judge_current');
+    return cur && cur.contestId ? judgeRead(container, cur.contestId) : null;
+}
+// 別名（社員ページで1つにまとめた名前）をたどって、審査員のキーを決める
+function resolveJudgeKey(contest, key) {
+    const aliases = (contest && contest.judgeAliases) || {};
+    let k = key, guard = 0;
+    while (aliases[k] && guard++ < 10) k = aliases[k];
+    return k;
+}
+async function judgeMarksOf(container, contestId, judgeKey) {
+    const q = judgeKey
+        ? { query: "SELECT * FROM c WHERE c.tenant = 'judge' AND c.docType = 'judge_mark' AND c.contestId = @c AND c.judgeKey = @k",
+            parameters: [{ name: '@c', value: contestId }, { name: '@k', value: judgeKey }] }
+        : { query: "SELECT * FROM c WHERE c.tenant = 'judge' AND c.docType = 'judge_mark' AND c.contestId = @c",
+            parameters: [{ name: '@c', value: contestId }] };
+    const { resources } = await container.items.query(q, { partitionKey: JUDGE_PK }).fetchAll();
+    return resources || [];
+}
+// 審査員・社員に返す大会の情報（ダイアナコードなどは除く）
+function judgeContestMeta(c) {
+    return {
+        id: c.id, name: c.name, contestDate: c.contestDate, periodFrom: c.periodFrom, periodTo: c.periodTo,
+        publishedAt: c.publishedAt, publishedBy: c.publishedBy, updatedAt: c.updatedAt || null,
+        fileName: c.fileName || '', count: (c.rows || []).length
+    };
+}
+function judgeSheetBody(c) {
+    return {
+        contest: judgeContestMeta(c),
+        columns: c.columns || [],
+        products: c.products || [],
+        rows: judgeSheet.toJudgeRows(c.rows)
+    };
+}
+
+async function judgeTokenDoc(request, roles) {
+    const doc = await getTokenDoc(request.headers.get('x-admin-token'));
+    if (!doc || roles.indexOf(doc.role) < 0) return null;
+    return doc;
+}
+const judgeUnauthorized = () => ({ status: 401, headers: SECURITY_HEADERS, jsonBody: { error: 'ログインし直してください' } });
+
+// ----------------------------------------------------
+// 🔐 審査員ログイン　POST /api/judge-auth  body: { passphrase, name }
+// ----------------------------------------------------
+app.http('judgeAuth', {
+    methods: ['POST'],
+    authLevel: 'anonymous',
+    route: 'judge-auth',
+    handler: async (request, context) => {
+        const ip = request.headers.get('x-forwarded-for') || 'unknown';
+        try {
+            if (judgeLocked(ip)) {
+                return { status: 429, headers: SECURITY_HEADERS, jsonBody: { error: 'パスワードの入力間違いが続いたため、10分ほど受け付けません。時間をおいてからお試しください。' } };
+            }
+            const secret = normalizePassphrase(process.env.JUDGE_PASSPHRASE);
+            if (!secret) return { status: 503, headers: SECURITY_HEADERS, jsonBody: { error: 'パスワードがまだ設定されていません。主催者にお問い合わせください。' } };
+
+            const body = await request.json().catch(() => ({}));
+            const name = String(body.name || '').normalize('NFKC').replace(/\s+/g, ' ').trim().slice(0, 40);
+            const key = judgeKeyOf(name);
+            if (!key) return { status: 400, headers: SECURITY_HEADERS, jsonBody: { error: 'お名前を入力してください。' } };
+
+            const a = crypto.createHash('sha256').update(normalizePassphrase(body.passphrase)).digest();
+            const b = crypto.createHash('sha256').update(secret).digest();
+            if (!crypto.timingSafeEqual(a, b)) {
+                judgeFailed(ip);
+                await judgeLog('failure', ip, { userName: name });
+                return { status: 401, headers: SECURITY_HEADERS, jsonBody: { error: 'パスワードが違います。' } };
+            }
+            _judgeFails.delete(ip);
+            const token = await issueScopedToken({ role: 'judge', judgeKey: key, userName: name });
+            await judgeLog('success', ip, { userName: name, role: 'judge' });
+            return secureJson({ token, name });
+        } catch (e) {
+            context.log('[judge-auth] エラー: ' + e.message);
+            return { status: 500, headers: SECURITY_HEADERS, jsonBody: { error: 'ログインできませんでした。時間をおいてからお試しください。' } };
+        }
+    }
+});
+
+// ----------------------------------------------------
+// 📋 審査シートの取得（審査員）　GET /api/judge-sheet
+// 公開中の大会の表と、ログインした審査員が付けた審査マークを返す
+// ----------------------------------------------------
+app.http('judgeSheetGet', {
+    methods: ['GET'],
+    authLevel: 'anonymous',
+    route: 'judge-sheet',
+    handler: async (request, context) => {
+        try {
+            const tok = await judgeTokenDoc(request, ['judge']);
+            if (!tok) return judgeUnauthorized();
+            const container = await getContainer();
+            const contest = await judgeCurrentContest(container);
+            if (!contest) return secureJson({ contest: null, name: tok.userName });
+            const key = resolveJudgeKey(contest, tok.judgeKey);
+            const marks = {};
+            (await judgeMarksOf(container, contest.id, key)).forEach(m => { if (m.mark) marks[m.rowKey] = m.mark; });
+            return secureJson(Object.assign(judgeSheetBody(contest), { marks, name: tok.userName }));
+        } catch (e) {
+            context.log('[judge-sheet] エラー: ' + e.message);
+            return { status: 500, headers: SECURITY_HEADERS, jsonBody: { error: '読み込めませんでした。' } };
+        }
+    }
+});
+
+// ----------------------------------------------------
+// ✿ 審査マークの保存（審査員）　POST /api/judge-mark  body: { contestId, marks: { 行のキー: マーク } }
+// まとめて送れるようにしている（回線が切れていた間の分を、つながったときに送り直すため）
+// ----------------------------------------------------
+app.http('judgeMark', {
+    methods: ['POST'],
+    authLevel: 'anonymous',
+    route: 'judge-mark',
+    handler: async (request, context) => {
+        try {
+            const tok = await judgeTokenDoc(request, ['judge']);
+            if (!tok) return judgeUnauthorized();
+            const body = await request.json().catch(() => ({}));
+            const container = await getContainer();
+            const contest = await judgeCurrentContest(container);
+            if (!contest || contest.id !== body.contestId) {
+                return { status: 409, headers: SECURITY_HEADERS, jsonBody: { error: '公開中の大会が切り替わりました。画面を読み込み直してください。' } };
+            }
+            const valid = new Set((contest.rows || []).map(r => r.key));
+            const entries = Object.entries(body.marks || {}).slice(0, 1000);
+            const key = resolveJudgeKey(contest, tok.judgeKey);
+            const now = new Date().toISOString();
+            let saved = 0;
+            for (const [rowKey, mark] of entries) {
+                if (!valid.has(rowKey)) continue;
+                const m = JUDGE_MARKS.indexOf(mark) >= 0 ? mark : '';
+                await container.items.upsert({
+                    id: `judgemark_${contest.id}_${judgeHash(key)}_${rowKey}`,
+                    tenant: JUDGE_PK, docType: 'judge_mark',
+                    contestId: contest.id, judgeKey: key, judgeName: tok.userName,
+                    rowKey, mark: m, updatedAt: now
+                });
+                saved++;
+            }
+            return secureJson({ saved });
+        } catch (e) {
+            context.log('[judge-mark] エラー: ' + e.message);
+            return { status: 500, headers: SECURITY_HEADERS, jsonBody: { error: '保存できませんでした。' } };
+        }
+    }
+});
+
+// ----------------------------------------------------
+// 🔐 社員ページのログイン　POST /api/judge-admin-auth  body: { idToken, accessToken }
+// DSHテナントのIDトークンを検証し、全社連絡用グループに入っている人にだけトークンを発行する
+// ----------------------------------------------------
+app.http('judgeAdminAuth', {
+    methods: ['POST'],
+    authLevel: 'anonymous',
+    route: 'judge-admin-auth',
+    handler: async (request, context) => {
+        const ip = request.headers.get('x-forwarded-for') || 'unknown';
+        try {
+            const body = await request.json().catch(() => ({}));
+            if (!body.idToken) return { status: 400, headers: SECURITY_HEADERS, jsonBody: { error: 'idToken は必須です' } };
+            let payload;
+            try {
+                payload = await verifyIdToken(body.idToken, DSH_METADATA_URL, DSH_ISSUERS, DSH_CLIENT_ID);
+            } catch (e) {
+                await judgeLog('failure', ip, { userName: 'unknown（検証失敗）', role: 'judge_admin', error: e.message });
+                return { status: 401, headers: SECURITY_HEADERS, jsonBody: { error: 'トークンの検証に失敗しました' } };
+            }
+            const userName  = payload.name || payload.preferred_username || 'unknown';
+            const userEmail = payload.preferred_username || payload.upn || 'unknown';
+            let groups = [];
+            if (body.accessToken) {
+                try {
+                    const g = await fetch('https://graph.microsoft.com/v1.0/me/memberOf?$select=id', { headers: { Authorization: 'Bearer ' + body.accessToken } });
+                    if (g.ok) groups = ((await g.json()).value || []).map(x => x.id);
+                } catch (e) { context.log('[judge-admin-auth] Graph error: ' + e.message); }
+            }
+            if (groups.indexOf(JUDGE_ADMIN_GROUP) < 0) {
+                await judgeLog('forbidden', ip, { userName, userEmail, role: 'judge_admin', error: 'グループ未所属' });
+                return { status: 403, headers: SECURITY_HEADERS, jsonBody: { error: 'この画面へのアクセス権限がありません' } };
+            }
+            const token = await issueScopedToken({ role: 'judge_admin', userName, userEmail });
+            await judgeLog('success', ip, { userName, userEmail, role: 'judge_admin' });
+            return secureJson({ token, userName, portal: groups.includes(PORTAL_GROUP_ID) });
+        } catch (e) {
+            return { status: 500, headers: SECURITY_HEADERS, jsonBody: { error: e.message } };
+        }
+    }
+});
+
+// 社員ページの入力（Excelの内容と日付）から表を組み立てる。同じ入力は10分間使い回す
+async function judgeBuild(body) {
+    const params = {
+        contestDate: String(body.contestDate || ''),
+        periodFrom: String(body.periodFrom || ''),
+        periodTo: String(body.periodTo || '')
+    };
+    const input = { columns: body.columns, rows: body.rows };
+    if (!process.env.PG_HOST) return { ok: false, errors: ['会員DBに接続できません。'] };
+    const hash = crypto.createHash('sha256').update(JSON.stringify([input, params])).digest('hex');
+    return cached('judge-build:' + hash, 10 * 60 * 1000, () =>
+        judgeSheet.buildSheet(getPgPool(), process.env.PG_SCHEMA || 'public', input, params));
+}
+// 公開済みの大会の行から、組み立て直すための入力を作る（DBから取り直すとき）
+function judgeInputOf(contest) {
+    const cols = contest.columns || [];
+    return {
+        contestDate: contest.contestDate, periodFrom: contest.periodFrom, periodTo: contest.periodTo,
+        columns: cols.map(c => ({ group: c.group, label: c.label })),
+        rows: (contest.rows || []).map(r => ({ line: r.line, eno: r.eno, dia: r.dia, x: cols.map(c => (r.x || {})[c.id]) }))
+    };
+}
+
+// ----------------------------------------------------
+// 🛠 社員ページの操作　/api/judge-admin/{action}
+//   POST preview  … Excelの内容から表を組み立てて返す（保存しない）
+//   POST publish  … 組み立てた表を公開する（mode: 'new' 新しい大会 / 'replace' 公開中の大会を差し替え）
+//   POST refresh  … 公開中の大会の会員DBの値を取り直す
+//   GET  contests … 大会の一覧
+//   GET  results  … 大会の審査結果（?contestId=）
+//   POST merge    … 審査員の名前を1つにまとめる（{ contestId, from: [キー], to: キー }）
+// ----------------------------------------------------
+app.http('judgeAdmin', {
+    methods: ['GET', 'POST'],
+    authLevel: 'anonymous',
+    route: 'judge-admin/{action}',
+    handler: async (request, context) => {
+        try {
+            const tok = await judgeTokenDoc(request, ['judge_admin']);
+            if (!tok) return judgeUnauthorized();
+            const action = request.params.action;
+            const container = await getContainer();
+            const by = tok.userName || tok.userEmail || '';
+            const body = request.method === 'POST' ? await request.json().catch(() => ({})) : {};
+
+            if (action === 'preview' && request.method === 'POST') {
+                const r = await judgeBuild(body);
+                if (!r.ok) return secureJson({ ok: false, errors: r.errors, warnings: r.warnings || [] });
+                return secureJson({ ok: true, columns: r.columns, products: r.products, warnings: r.warnings,
+                    rows: r.rows.map(x => { const { dia, ...rest } = x; return rest; }) });
+            }
+
+            if (action === 'publish' && request.method === 'POST') {
+                const name = String(body.name || '').trim().slice(0, 80);
+                if (!name) return secureJson({ ok: false, errors: ['大会名を入力してください。'] });
+                const r = await judgeBuild(body);
+                if (!r.ok) return secureJson({ ok: false, errors: r.errors });
+                const now = new Date().toISOString();
+                let contest;
+                if (body.mode === 'replace') {
+                    contest = await judgeCurrentContest(container);
+                    if (!contest) return secureJson({ ok: false, errors: ['差し替える大会がありません。新しい大会として公開してください。'] });
+                    contest.history = (contest.history || []).concat([{ at: now, by, fileName: contest.fileName, count: (contest.rows || []).length }]).slice(-20);
+                } else {
+                    contest = { id: 'judgecontest_' + crypto.randomUUID(), tenant: JUDGE_PK, docType: 'judge_contest',
+                                publishedAt: now, publishedBy: by, judgeAliases: {} };
+                }
+                Object.assign(contest, {
+                    name, contestDate: body.contestDate, periodFrom: body.periodFrom, periodTo: body.periodTo,
+                    fileName: String(body.fileName || '').slice(0, 200),
+                    columns: r.columns, products: r.products, rows: r.rows,
+                    updatedAt: now, updatedBy: by
+                });
+                await container.items.upsert(contest);
+                await container.items.upsert({ id: 'judge_current', tenant: JUDGE_PK, docType: 'judge_current', contestId: contest.id, updatedAt: now, updatedBy: by });
+                context.log(`[judge-admin] 公開 ${contest.id} ${name} ${r.rows.length}人 by=${by}`);
+                return secureJson({ ok: true, contest: judgeContestMeta(contest) });
+            }
+
+            if (action === 'refresh' && request.method === 'POST') {
+                const contest = await judgeCurrentContest(container);
+                if (!contest) return secureJson({ ok: false, errors: ['公開中の大会がありません。'] });
+                const input = judgeInputOf(contest);
+                const r = await judgeSheet.buildSheet(getPgPool(), process.env.PG_SCHEMA || 'public', input, input);
+                if (!r.ok) return secureJson({ ok: false, errors: r.errors });
+                const now = new Date().toISOString();
+                Object.assign(contest, { columns: r.columns, products: r.products, rows: r.rows, updatedAt: now, updatedBy: by, refreshedAt: now });
+                await container.items.upsert(contest);
+                return secureJson({ ok: true, contest: judgeContestMeta(contest), warnings: r.warnings });
+            }
+
+            if (action === 'contests' && request.method === 'GET') {
+                const { resources } = await container.items.query({
+                    query: "SELECT c.id, c.name, c.contestDate, c.periodFrom, c.periodTo, c.publishedAt, c.publishedBy, c.updatedAt, c.fileName, ARRAY_LENGTH(c.rows) AS count FROM c WHERE c.tenant = 'judge' AND c.docType = 'judge_contest' ORDER BY c.publishedAt DESC"
+                }, { partitionKey: JUDGE_PK }).fetchAll();
+                const cur = await judgeRead(container, 'judge_current');
+                return secureJson({ currentId: cur ? cur.contestId : null, contests: resources || [] });
+            }
+
+            if (action === 'results' && request.method === 'GET') {
+                const id = new URL(request.url).searchParams.get('contestId');
+                const contest = id ? await judgeRead(container, id) : await judgeCurrentContest(container);
+                if (!contest || contest.docType !== 'judge_contest') return secureJson({ contest: null });
+                const marks = await judgeMarksOf(container, contest.id);
+                const judges = {};
+                marks.forEach(m => {
+                    const k = resolveJudgeKey(contest, m.judgeKey);
+                    if (!judges[k]) judges[k] = { key: k, name: m.judgeName, updatedAt: m.updatedAt, marks: {} };
+                    const j = judges[k];
+                    // 同じ出場者に複数のマークがあるとき（名前をまとめた直後など）は新しいほうを使う
+                    const prev = j.marks[m.rowKey];
+                    if (!prev || prev.at < m.updatedAt) j.marks[m.rowKey] = { mark: m.mark, at: m.updatedAt };
+                    if (m.updatedAt > j.updatedAt) { j.updatedAt = m.updatedAt; if (m.judgeKey === k) j.name = m.judgeName; }
+                });
+                const list = Object.values(judges).map(j => ({
+                    key: j.key, name: j.name, updatedAt: j.updatedAt,
+                    marks: Object.fromEntries(Object.entries(j.marks).filter(([, v]) => v.mark).map(([k, v]) => [k, v.mark]))
+                })).sort((a, b) => a.name.localeCompare(b.name, 'ja'));
+                return secureJson({
+                    contest: judgeContestMeta(contest),
+                    rows: (contest.rows || []).map(r => ({ key: r.key, eno: r.eno, contest: r.contest, name: r.name, salon: r.salon })),
+                    judges: list
+                });
+            }
+
+            if (action === 'merge' && request.method === 'POST') {
+                const contest = await judgeRead(container, String(body.contestId || ''));
+                if (!contest || contest.docType !== 'judge_contest') return secureJson({ ok: false, errors: ['大会が見つかりません。'] });
+                const to = String(body.to || '');
+                const from = (Array.isArray(body.from) ? body.from : []).map(String).filter(k => k && k !== to);
+                if (!to || !from.length) return secureJson({ ok: false, errors: ['まとめる名前を2つ以上選んでください。'] });
+                const marks = await judgeMarksOf(container, contest.id);
+                const target = marks.filter(m => resolveJudgeKey(contest, m.judgeKey) === to);
+                const toName = (target.sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''))[0] || {}).judgeName || to;
+                const best = new Map(target.map(m => [m.rowKey, m]));
+                for (const m of marks.filter(x => from.indexOf(resolveJudgeKey(contest, x.judgeKey)) >= 0)) {
+                    const cur = best.get(m.rowKey);
+                    if (!cur || (cur.updatedAt || '') < (m.updatedAt || '')) {
+                        await container.items.upsert({
+                            id: `judgemark_${contest.id}_${judgeHash(to)}_${m.rowKey}`, tenant: JUDGE_PK, docType: 'judge_mark',
+                            contestId: contest.id, judgeKey: to, judgeName: toName, rowKey: m.rowKey, mark: m.mark,
+                            updatedAt: m.updatedAt, mergedFrom: m.judgeKey
+                        });
+                        best.set(m.rowKey, m);
+                    }
+                    await container.item(m.id, JUDGE_PK).delete().catch(() => {});
+                }
+                contest.judgeAliases = contest.judgeAliases || {};
+                from.forEach(k => { contest.judgeAliases[k] = to; });
+                contest.mergeHistory = (contest.mergeHistory || []).concat([{ at: new Date().toISOString(), by, from, to }]).slice(-50);
+                await container.items.upsert(contest);
+                return secureJson({ ok: true });
+            }
+
+            return { status: 404, headers: SECURITY_HEADERS, jsonBody: { error: '不明な操作です' } };
+        } catch (e) {
+            context.log('[judge-admin] エラー: ' + e.message);
+            return { status: 500, headers: SECURITY_HEADERS, jsonBody: { error: e.message } };
+        }
+    }
+});

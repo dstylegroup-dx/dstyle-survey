@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>審査シート 管理（社員用）</title>
+<script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.38.3/lib/msal-browser.min.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#fffdfb; --surface:#ffffff; --sunk:#faf4ec; --ink:#2a2125; --muted:#7c6d66; --line:#ecdfd2;
+  --gold:#b0822a; --gold-soft:#f7ecd5; --rose:#cf3474; --rose-soft:#fce6ef;
+  --blue:#2b78c4; --blue-soft:#e4f0fb; --green:#4b9128; --green-soft:#e9f4e0;
+  --mincho:"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho",serif;
+  --gothic:"Zen Kaku Gothic New","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--gothic);font-size:15px;line-height:1.6}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+[hidden]{display:none!important}
+.num{font-variant-numeric:tabular-nums}
+
+.center{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+.box{width:100%;max-width:440px;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:32px 26px;text-align:center}
+.box h1{font-family:var(--mincho);font-size:1.35rem;margin:0 0 6px}
+.box p{color:var(--muted);font-size:.88rem;margin:0 0 22px}
+.btn-ms{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:48px;border:0;border-radius:10px;background:#0078d4;color:#fff;font-weight:700}
+.err{color:var(--rose);font-size:.88rem;margin-top:12px}
+
+.top{position:sticky;top:0;z-index:5;background:var(--paper);border-bottom:1px solid var(--line)}
+.top-in{max-width:1300px;margin:0 auto;padding:12px 20px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.top h1{font-family:var(--mincho);font-size:1.2rem;margin:0;flex:1 1 auto}
+.top .who{font-size:.85rem;color:var(--muted)}
+.tabs{max-width:1300px;margin:0 auto;padding:0 20px;display:flex;gap:4px}
+.tab{border:0;background:none;padding:10px 16px;border-bottom:3px solid transparent;color:var(--muted);font-weight:700}
+.tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--gold)}
+main{max-width:1300px;margin:0 auto;padding:18px 20px 60px}
+.btn{height:40px;border-radius:20px;border:1px solid var(--gold);background:var(--gold-soft);color:var(--ink);padding:0 18px;font-weight:700;display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+.btn.ghost{border-color:var(--line);background:var(--surface);font-weight:500}
+.btn.primary{background:var(--gold);color:#fff}
+.btn.small{height:32px;padding:0 12px;font-size:.82rem}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:16px}
+.card h2{font-size:1rem;margin:0 0 12px;display:flex;align-items:center;gap:8px}
+.card h2 .step{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--gold);color:#fff;font-size:.8rem}
+.muted{color:var(--muted);font-size:.85rem}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+.field{display:flex;flex-direction:column;gap:4px;font-size:.8rem;font-weight:700;color:var(--muted)}
+.field input,.field select{height:40px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--surface);font-weight:500;color:var(--ink);min-width:160px}
+.field input[type=text]{min-width:280px}
+.radio{display:flex;gap:8px;align-items:center;font-size:.9rem;margin:4px 0}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:22px;text-align:center;background:var(--sunk)}
+.drop.over{border-color:var(--gold);background:var(--gold-soft)}
+.msgs{margin:10px 0 0;padding:0;list-style:none;font-size:.86rem}
+.msgs li{padding:6px 10px;border-radius:8px;margin-bottom:4px}
+.msgs .e{background:var(--rose-soft);color:var(--rose);font-weight:700}
+.msgs .w{background:var(--gold-soft)}
+.msgs .ok{background:var(--green-soft);color:var(--green);font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{font-size:.8rem;border-radius:12px;padding:2px 10px;background:var(--sunk);border:1px solid var(--line)}
+.chip b{color:var(--gold)}
+.cur{display:flex;gap:16px;align-items:center;flex-wrap:wrap;background:var(--gold-soft);border-radius:12px;padding:12px 16px;margin-bottom:16px}
+.cur .nm{font-family:var(--mincho);font-weight:700;font-size:1.1rem}
+
+.tbl-wrap{overflow:auto;max-height:70vh;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table{border-collapse:separate;border-spacing:0;font-size:.84rem;min-width:100%}
+th,td{padding:6px 9px;border-bottom:1px solid var(--line);white-space:nowrap;text-align:right;background:var(--surface)}
+thead th{position:sticky;top:0;background:var(--sunk);color:var(--muted);font-size:.76rem;text-align:center;z-index:2}
+td.l{text-align:left}
+td.c{text-align:center}
+tr.warn td{background:var(--rose-soft)}
+.mk{font-size:1.05rem}
+.judges{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}
+.judges label{display:flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:18px;padding:4px 12px;background:var(--surface);font-size:.86rem}
+.scrim{position:fixed;inset:0;background:rgba(30,20,15,.45);z-index:20;display:none;align-items:center;justify-content:center;padding:16px}
+.scrim.open{display:flex}
+.dlg{background:var(--surface);border-radius:16px;padding:22px;max-width:460px;width:100%}
+.dlg p{margin:0 0 14px;white-space:pre-line}
+.dlg .row{justify-content:flex-end}
+</style>
+</head>
+<body>
+
+<div class="center" id="loadingView"><div class="box"><h1>審査シート 管理</h1><p id="loadingText">読み込んでいます…</p></div></div>
+
+<div class="center" id="loginView" hidden>
+  <div class="box">
+    <h1>審査シート 管理（社員用）</h1>
+    <p>出場者データの取り込みと審査結果の確認を行います。<br>会社のMicrosoftアカウントでログインしてください。</p>
+    <button class="btn-ms" id="loginBtn">Microsoft アカウントでログイン</button>
+    <div class="err" id="loginErr" role="alert"></div>
+  </div>
+</div>
+
+<div id="appView" hidden>
+  <header class="top">
+    <div class="top-in">
+      <h1>審査シート 管理（社員用）</h1>
+      <a class="btn ghost small" href="/contest-judge" target="_blank" rel="noopener">審査員ページを開く</a>
+      <a class="btn ghost small" id="portalLink" href="/" hidden>ポータル</a>
+      <span class="who" id="who"></span>
+      <button class="btn ghost small" id="logoutBtn">ログアウト</button>
+    </div>
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" aria-selected="true" data-tab="imp">取り込んで公開</button>
+      <button class="tab" role="tab" aria-selected="false" data-tab="res">審査結果</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- 取り込んで公開 -->
+    <section id="tab-imp">
+      <div class="cur" id="curBox" hidden></div>
+
+      <div class="card">
+        <h2><span class="step">1</span>Excel（またはCSV）を選ぶ</h2>
+        <p class="muted" style="margin:0 0 10px">見出しは2段です（1行目にグループ名、2行目に項目名）。「ナンバー」と「ダイアナコード」の列は必ず入れてください。
+          <a href="/templates/contest-judge-template.xlsx" download="出場者データ_ひな形.xlsx">ひな形をダウンロード</a></p>
+        <div class="drop" id="drop">
+          <input type="file" id="file" accept=".xlsx,.xls,.csv" hidden>
+          <button class="btn" id="pickBtn">ファイルを選ぶ</button>
+          <div class="muted" style="margin-top:8px">ここにファイルをドラッグしても選べます</div>
+        </div>
+        <div id="parseOut"></div>
+      </div>
+
+      <div class="card" id="formCard" hidden>
+        <h2><span class="step">2</span>大会の情報を入れて、DBの値を確かめる</h2>
+        <div class="row">
+          <label class="field">大会名<input type="text" id="cName" maxlength="80" placeholder="例：2026年 地区大会"></label>
+          <label class="field">大会の日付（年齢はこの日で数えます）<input type="date" id="cDate"></label>
+          <label class="field">購入金額の集計期間（から）<input type="date" id="pFrom"></label>
+          <label class="field">（まで）<input type="date" id="pTo"></label>
+        </div>
+        <div id="modeBox" style="margin-top:12px"></div>
+        <div style="margin-top:14px"><button class="btn" id="previewBtn">DBの値を入れて確かめる</button></div>
+        <div id="previewOut"></div>
+      </div>
+
+      <div class="card" id="pubCard" hidden>
+        <h2><span class="step">3</span>公開する</h2>
+        <p class="muted" style="margin:0 0 12px">公開すると、審査員ページにこの表が出ます。</p>
+        <button class="btn primary" id="publishBtn">公開する</button>
+        <ul class="msgs" id="pubMsg"></ul>
+      </div>
+    </section>
+
+    <!-- 審査結果 -->
+    <section id="tab-res" hidden>
+      <div class="row" style="margin-bottom:12px">
+        <label class="field">大会<select id="resContest"></select></label>
+        <label class="field">並べ方<select id="resSort"><option value="eno">ナンバー順</option><option value="score">✿→△の多い順</option></select></label>
+        <button class="btn ghost" id="resReload">最新にする</button>
+        <button class="btn ghost" id="csvBtn">CSVでダウンロード</button>
+      </div>
+      <div id="resOut"><p class="muted">読み込んでいます…</p></div>
+      <div class="card" id="mergeCard" hidden style="margin-top:16px">
+        <h2>審査員の名前をまとめる</h2>
+        <p class="muted" style="margin:0">同じ人が書き方の違う名前で入力したときに、1つにまとめます。まとめた後は、どちらの名前で入っても同じ審査員として扱います。同じ出場者に別々のマークがあるときは、新しく付けたほうを残します。</p>
+        <div class="judges" id="mergeList"></div>
+        <div class="row"><label class="field">まとめ先の名前<select id="mergeTo"></select></label><button class="btn" id="mergeBtn">選んだ名前を1つにまとめる</button></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="scrim" id="dlg"><div class="dlg"><p id="dlgMsg"></p><div class="row"><button class="btn ghost" id="dlgNo">キャンセル</button><button class="btn primary" id="dlgOk">OK</button></div></div></div>
+
+<script>
+// ============================================================ 設定
+const STAFF_CLIENT_ID = '1f4f2ade-4eeb-4f65-8fbd-394378a63518'; // dstyle-survey
+const STAFF_TENANT_ID = '2648ac1f-8786-40fb-80f8-14bd84511449'; // DSHグループ
+const SCOPES = ['User.Read', 'GroupMember.Read.All'];
+const REDIRECT_URI = window.location.origin + '/contest-judge-admin.html';
+const BASE_URL = location.hostname === 'localhost'
+  ? 'http://localhost:7071'
+  : 'https://func-dstyle-survey-gab2dwg3gdcqecgz.japaneast-01.azurewebsites.net';
+const MARKS = ['✿', '◎', '○', '●', '△'];
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const yen = v => v == null ? '—' : Math.round(v / 1000).toLocaleString('ja-JP');
+let msalInstance = null, apiToken = null, me = null;
+let parsed = null;      // { fileName, columns, rows, errors, warnings }
+let preview = null;     // サーバーで組み立てた表
+let current = null;     // 公開中の大会
+let results = null;
+
+// ============================================================ 画面の切り替え・ダイアログ
+function view(id) { ['loadingView', 'loginView', 'appView'].forEach(v => $('#' + v).hidden = v !== id); }
+function confirmDlg(msg, okLabel) {
+  return new Promise(res => {
+    $('#dlgMsg').textContent = msg; $('#dlgOk').textContent = okLabel || 'OK';
+    $('#dlgNo').hidden = okLabel === '閉じる';   // お知らせだけのときはキャンセルを出さない
+    const done = v => { $('#dlg').classList.remove('open'); res(v); };
+    $('#dlgOk').onclick = () => done(true); $('#dlgNo').onclick = () => done(false);
+    $('#dlg').classList.add('open');
+  });
+}
+
+// ============================================================ ログイン（DSHテナント／全社連絡用グループ）
+async function init() {
+  msalInstance = new msal.PublicClientApplication({
+    auth: { clientId: STAFF_CLIENT_ID, authority: 'https://login.microsoftonline.com/' + STAFF_TENANT_ID, redirectUri: REDIRECT_URI },
+    cache: { cacheLocation: 'sessionStorage', storeAuthStateInCookie: false }
+  });
+  await msalInstance.initialize();
+  try {
+    const result = await msalInstance.handleRedirectPromise();
+    if (sessionStorage.getItem('judgeAdminLogout')) {
+      sessionStorage.removeItem('judgeAdminLogout'); sessionStorage.removeItem('judgeAdminToken');
+      view('loginView'); return;
+    }
+    const account = (result && result.account) || msalInstance.getAllAccounts()[0];
+    if (!account) { view('loginView'); return; }
+    msalInstance.setActiveAccount(account);
+    $('#loadingText').textContent = '権限を確認しています…';
+    await ensureToken();
+    await startApp();
+  } catch (e) {
+    console.error(e);
+    sessionStorage.removeItem('judgeAdminToken');
+    view('loginView');
+    $('#loginErr').textContent = e.message || 'ログインできませんでした。';
+  }
+}
+async function ensureToken(force) {
+  const cachedTok = !force && sessionStorage.getItem('judgeAdminToken');
+  if (cachedTok) { me = JSON.parse(cachedTok); apiToken = me.token; return; }
+  const account = msalInstance.getActiveAccount();
+  let tok;
+  try { tok = await msalInstance.acquireTokenSilent({ scopes: SCOPES, account }); }
+  catch (e) { tok = await msalInstance.acquireTokenSilent({ scopes: ['openid', 'profile'], account }); }
+  const res = await fetch(BASE_URL + '/api/judge-admin-auth', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ idToken: tok.idToken, accessToken: tok.accessToken })
+  });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(d.error || ('認証に失敗しました（HTTP ' + res.status + '）'));
+  me = { token: d.token, userName: d.userName, portal: !!d.portal };
+  apiToken = me.token;
+  sessionStorage.setItem('judgeAdminToken', JSON.stringify(me));
+}
+$('#loginBtn').onclick = async () => {
+  try { await msalInstance.loginRedirect({ scopes: SCOPES }); }
+  catch (e) { $('#loginErr').textContent = 'ログイン画面を開けませんでした。もう一度お試しください。'; }
+};
+$('#logoutBtn').onclick = async () => {
+  sessionStorage.setItem('judgeAdminLogout', '1'); sessionStorage.removeItem('judgeAdminToken');
+  try { await msalInstance.logoutRedirect(); } catch (e) { location.reload(); }
+};
+async function api(path, body) {
+  const call = () => fetch(BASE_URL + path, body
+    ? { method: 'POST', headers: { 'x-admin-token': apiToken, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+    : { headers: { 'x-admin-token': apiToken } });
+  let res = await call();
+  if (res.status === 401) { sessionStorage.removeItem('judgeAdminToken'); await ensureToken(true); res = await call(); }
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(d.error || ('HTTP ' + res.status));
+  return d;
+}
+
+async function startApp() {
+  view('appView');
+  $('#who').textContent = me.userName || '';
+  $('#portalLink').hidden = !me.portal;
+  await loadContests();
+}
+
+// ============================================================ タブ
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+  document.querySelectorAll('.tab').forEach(x => x.setAttribute('aria-selected', x === t ? 'true' : 'false'));
+  $('#tab-imp').hidden = t.dataset.tab !== 'imp';
+  $('#tab-res').hidden = t.dataset.tab !== 'res';
+  if (t.dataset.tab === 'res') loadResults();
+});
+
+// ============================================================ 公開中の大会
+let contests = [];
+async function loadContests() {
+  const d = await api('/api/judge-admin/contests');
+  contests = d.contests || [];
+  current = contests.find(c => c.id === d.currentId) || null;
+  const box = $('#curBox');
+  if (current) {
+    box.hidden = false;
+    box.innerHTML = `<div>公開中：<span class="nm">${esc(current.name)}</span>　<span class="muted">大会 ${esc(current.contestDate)}・${current.count}人・${esc((current.updatedAt || current.publishedAt || '').slice(0, 16).replace('T', ' '))} 更新</span></div>
+      <button class="btn ghost small" id="refreshBtn">DBから取り直す</button>`;
+    $('#refreshBtn').onclick = refreshCurrent;
+  } else box.hidden = true;
+  $('#resContest').innerHTML = contests.map(c => `<option value="${esc(c.id)}">${esc(c.name)}（${esc(c.contestDate)}）${c.id === d.currentId ? '［公開中］' : ''}</option>`).join('') || '<option value="">（まだ公開した大会はありません）</option>';
+  renderMode();
+}
+async function refreshCurrent() {
+  if (!await confirmDlg(`公開中の「${current.name}」の会員DBの値（氏名・ステージ・購入金額など）を、今日の時点の値に取り直します。審査マークはそのまま残ります。`, '取り直す')) return;
+  const b = $('#refreshBtn'); b.disabled = true; b.textContent = '取り直しています…';
+  try {
+    const d = await api('/api/judge-admin/refresh', {});
+    if (!d.ok) throw new Error((d.errors || []).join('\n'));
+    await confirmDlg('取り直しました。' + (d.warnings && d.warnings.length ? '\n\n確認が必要な行：\n' + d.warnings.join('\n') : ''), '閉じる');
+    await loadContests();
+  } catch (e) { await confirmDlg('取り直せませんでした。\n' + e.message, '閉じる'); }
+  finally { if ($('#refreshBtn')) { $('#refreshBtn').disabled = false; $('#refreshBtn').textContent = 'DBから取り直す'; } }
+}
+function renderMode() {
+  $('#modeBox').innerHTML = current
+    ? `<div class="muted" style="font-weight:700">公開のしかた</div>
+       <label class="radio"><input type="radio" name="mode" value="new" checked> 新しい大会として公開する（審査マークは0から）</label>
+       <label class="radio"><input type="radio" name="mode" value="replace"> 公開中の「${esc(current.name)}」の表を差し替える（付けた審査マークは残ります）</label>`
+    : '';
+  document.querySelectorAll('input[name=mode]').forEach(r => r.onchange = () => {
+    if (r.checked && r.value === 'replace' && current) {
+      $('#cName').value = current.name; $('#cDate').value = current.contestDate;
+      $('#pFrom').value = current.periodFrom; $('#pTo').value = current.periodTo;
+    }
+    clearPreview();
+  });
+}
+
+// ============================================================ 1. ファイルを読む
+$('#pickBtn').onclick = () => $('#file').click();
+$('#file').onchange = e => { if (e.target.files[0]) readFile(e.target.files[0]); e.target.value = ''; };
+const drop = $('#drop');
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); if (e.dataTransfer.files[0]) readFile(e.dataTransfer.files[0]); };
+
+const norm = s => String(s ?? '').normalize('NFKC').replace(/\s+/g, ' ').trim();
+async function readFile(file) {
+  clearPreview();
+  $('#parseOut').innerHTML = '<p class="muted">読み込んでいます…</p>';
+  try {
+    const buf = await file.arrayBuffer();
+    let wb;
+    if (/\.csv$/i.test(file.name)) {
+      // ExcelのCSVはShift_JISのことがあるため、UTF-8で読めなければShift_JISとして読む
+      let text;
+      try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+      catch (e) { text = new TextDecoder('shift_jis').decode(buf); }
+      wb = XLSX.read(text.replace(/^\uFEFF/, ''), { type: 'string', raw: true });
+    } else {
+      wb = XLSX.read(buf, { type: 'array' });
+    }
+    const ws = wb.Sheets['出場者'] || wb.Sheets[wb.SheetNames[0]];
+    parsed = parseSheet(ws);
+    parsed.fileName = file.name;
+  } catch (e) {
+    console.error(e);
+    parsed = { errors: ['ファイルを読めませんでした。Excel（.xlsx）かCSVを選んでください。'], warnings: [] };
+  }
+  showParsed();
+}
+function parseSheet(ws) {
+  const grid = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '', blankrows: true });
+  // 結合したセル（グループ名）を、結合した範囲のすべての列に広げる
+  (ws['!merges'] || []).forEach(m => {
+    const v = (grid[m.s.r] || [])[m.s.c];
+    for (let r = m.s.r; r <= m.e.r; r++) for (let c = m.s.c; c <= m.e.c; c++) { grid[r] = grid[r] || []; grid[r][c] = v; }
+  });
+  const errors = [], warnings = [];
+  let h = -1;
+  for (let i = 0; i < Math.min(grid.length, 10); i++) {
+    const row = (grid[i] || []).map(norm);
+    if (row.includes('ナンバー') && row.some(v => v.includes('ダイアナコード'))) { h = i; break; }
+  }
+  if (h < 0) return { errors: ['見出しに「ナンバー」と「ダイアナコード」が見つかりません。ひな形の形で作ってください。'], warnings };
+  const head = (grid[h] || []).map(norm);
+  const grp = h > 0 ? (grid[h - 1] || []).map(norm) : [];
+  const ie = head.indexOf('ナンバー'), id = head.findIndex(v => v.includes('ダイアナコード'));
+  const width = Math.max(...grid.slice(h).map(r => (r || []).length));
+  const data = [];
+  for (let i = h + 1; i < grid.length; i++) {
+    const r = grid[i] || [];
+    if (!r.some(v => norm(v))) continue;
+    data.push({ line: i + 1, r });
+  }
+  const other = [];
+  for (let c = 0; c < width; c++) {
+    if (c === ie || c === id) continue;
+    if (!head[c] && !grp[c] && !data.some(d => norm(d.r[c]))) continue;
+    other.push(c);
+  }
+  const columns = other.map(c => ({ group: grp[c] || '', label: head[c] || ('列' + (c + 1)) }));
+  const rows = data.map(d => ({ line: d.line, eno: norm(d.r[ie]), dia: norm(d.r[id]), x: other.map(c => String(d.r[c] ?? '').trim()) }));
+  if (!rows.length) errors.push('出場者の行がありません。');
+  if (rows.length > 1000) errors.push('出場者は1000人までです。');
+  return { columns, rows, errors, warnings };
+}
+function showParsed() {
+  const p = parsed;
+  const out = [];
+  if (p.errors && p.errors.length) out.push(`<ul class="msgs">${p.errors.map(e => `<li class="e">${esc(e)}</li>`).join('')}</ul>`);
+  if (p.rows && p.rows.length && !(p.errors || []).length) {
+    const groups = [];
+    p.columns.forEach(c => { const g = c.group || '（グループなし）'; let x = groups.find(y => y.g === g); if (!x) { x = { g, ls: [] }; groups.push(x); } x.ls.push(c.label); });
+    out.push(`<ul class="msgs"><li class="ok">${esc(p.fileName)}：出場者 ${p.rows.length}人を読み込みました。</li></ul>
+      <div class="muted" style="margin-top:8px">Excelから取り込む列（審査シートには、この上の段・下の段の見出しで出ます）</div>
+      <div class="chips">${groups.map(g => `<span class="chip"><b>${esc(g.g)}</b>：${g.ls.map(esc).join('、')}</span>`).join('')}</div>`);
+  }
+  $('#parseOut').innerHTML = out.join('');
+  const ok = p.rows && p.rows.length && !(p.errors || []).length;
+  $('#formCard').hidden = !ok;
+  if (ok && !$('#cDate').value) {
+    // 集計期間の初期値：大会の前の年の1月〜12月
+    const y = new Date().getFullYear();
+    $('#pFrom').value = `${y - 1}-01-01`; $('#pTo').value = `${y - 1}-12-31`;
+  }
+}
+$('#cDate').onchange = () => {
+  const y = +String($('#cDate').value).slice(0, 4);
+  if (y) { $('#pFrom').value = `${y - 1}-01-01`; $('#pTo').value = `${y - 1}-12-31`; }
+  clearPreview();
+};
+['#cName', '#pFrom', '#pTo'].forEach(s => $(s).oninput = clearPreview);
+function clearPreview() { preview = null; $('#previewOut').innerHTML = ''; $('#pubCard').hidden = true; $('#pubMsg').innerHTML = ''; }
+
+// ============================================================ 2. DBの値を入れて確かめる
+function payload() {
+  return {
+    contestDate: $('#cDate').value, periodFrom: $('#pFrom').value, periodTo: $('#pTo').value,
+    columns: parsed.columns, rows: parsed.rows
+  };
+}
+$('#previewBtn').onclick = async () => {
+  const b = $('#previewBtn'); b.disabled = true; b.textContent = 'DBから取得しています…';
+  $('#previewOut').innerHTML = '';
+  try {
+    const d = await api('/api/judge-admin/preview', payload());
+    if (!d.ok) { $('#previewOut').innerHTML = `<ul class="msgs">${(d.errors || []).map(e => `<li class="e">${esc(e)}</li>`).join('')}</ul>`; return; }
+    preview = d;
+    renderPreview();
+    $('#pubCard').hidden = false;
+  } catch (e) {
+    $('#previewOut').innerHTML = `<ul class="msgs"><li class="e">取得できませんでした：${esc(e.message)}</li></ul>`;
+  } finally { b.disabled = false; b.textContent = 'DBの値を入れて確かめる'; }
+};
+function renderPreview() {
+  const d = preview;
+  const flag = v => v === true ? '○' : '';
+  const xcell = (c, v) => c.kind === 'flag' ? `<td class="c">${v && !['×', '✕', '-', 'ー', '－', '0', 'なし', '無'].includes(v) ? '○' : ''}</td>` : c.kind === 'num' ? `<td>${esc(v || '')}</td>` : `<td class="l">${esc(v || '')}</td>`;
+  const warn = d.warnings.length
+    ? `<ul class="msgs">${d.warnings.map(w => `<li class="w">${esc(w)}</li>`).join('')}</ul><p class="muted">確認が必要な行は、表でピンクにしています。このまま公開もできます。</p>`
+    : `<ul class="msgs"><li class="ok">全員の会員DBの値が見つかりました。</li></ul>`;
+  $('#previewOut').innerHTML = `${warn}
+   <div class="tbl-wrap" style="margin-top:10px"><table class="num"><thead><tr>
+     <th>ナンバー</th><th>コンテスト</th><th>氏名</th><th>年齢</th><th>サロン</th><th>BC</th><th>SM</th><th>PM</th><th>ER</th><th>チーフ</th><th>D資格</th><th>GPC</th>
+     ${d.products.map(p => `<th>${esc(p)}</th>`).join('')}<th>購入合計<br>（千円）</th>
+     ${d.columns.map(c => `<th>${c.group ? esc(c.group) + '<br>' : ''}${esc(c.label)}</th>`).join('')}
+   </tr></thead><tbody>
+   ${d.rows.map(r => `<tr class="${r.warn.length ? 'warn' : ''}" title="${esc(r.warn.join('、'))}">
+     <td class="c">${esc(r.eno)}</td><td class="c">${esc(r.contest)}</td><td class="l">${esc(r.name || '（見つかりません）')}</td><td>${r.age ?? '—'}</td><td class="l">${esc(r.salon)}</td>
+     <td>${r.bc}</td><td>${esc(r.sm)}</td><td>${esc(r.pm)}</td><td class="c">${flag(r.er)}</td><td class="c">${flag(r.chief)}</td><td class="c">${flag(r.dq)}</td><td class="c">${flag(r.gpc)}</td>
+     ${r.p.map(v => `<td>${yen(v)}</td>`).join('')}<td>${yen(r.total)}</td>
+     ${d.columns.map(c => xcell(c, r.x[c.id])).join('')}</tr>`).join('')}
+   </tbody></table></div>
+   <p class="muted">購入金額は千円単位・税抜です。商品ごとの金額は値引き前、購入合計は値引き後の金額です。</p>`;
+}
+
+// ============================================================ 3. 公開する
+$('#publishBtn').onclick = async () => {
+  const name = $('#cName').value.trim();
+  const mode = (document.querySelector('input[name=mode]:checked') || {}).value || 'new';
+  if (!name) { $('#pubMsg').innerHTML = '<li class="e">大会名を入力してください。</li>'; return; }
+  const msg = mode === 'replace'
+    ? `公開中の「${current.name}」の表を、いま確かめた内容（${preview.rows.length}人）に差し替えます。付けた審査マークは残ります。`
+    : `「${name}」（${preview.rows.length}人）を公開します。審査員ページの表がこの大会に切り替わります。` + (current ? `\nいま公開中の「${current.name}」は、審査結果の記録として残ります。` : '');
+  if (!await confirmDlg(msg, '公開する')) return;
+  const b = $('#publishBtn'); b.disabled = true; b.textContent = '公開しています…';
+  try {
+    const d = await api('/api/judge-admin/publish', Object.assign(payload(), { name, mode, fileName: parsed.fileName }));
+    if (!d.ok) { $('#pubMsg').innerHTML = (d.errors || []).map(e => `<li class="e">${esc(e)}</li>`).join(''); return; }
+    $('#pubMsg').innerHTML = `<li class="ok">「${esc(d.contest.name)}」を公開しました（${d.contest.count}人）。<a href="/contest-judge" target="_blank" rel="noopener">審査員ページを開く</a></li>`;
+    await loadContests();
+  } catch (e) { $('#pubMsg').innerHTML = `<li class="e">公開できませんでした：${esc(e.message)}</li>`; }
+  finally { b.disabled = false; b.textContent = '公開する'; }
+};
+
+// ============================================================ 審査結果
+const ENO_P = ['プ', 'D', 'M'];
+const enoRank = e => { const m = String(e || '').match(/^(プ|D|M)(\d+)-(\d+)$/); return m ? [ENO_P.indexOf(m[1]), +m[2], +m[3]] : [99, 99, 99999]; };
+$('#resContest').onchange = loadResults; $('#resReload').onclick = loadResults; $('#resSort').onchange = renderResults;
+async function loadResults() {
+  const id = $('#resContest').value;
+  if (!id) { $('#resOut').innerHTML = '<p class="muted">まだ公開した大会はありません。</p>'; $('#mergeCard').hidden = true; return; }
+  $('#resOut').innerHTML = '<p class="muted">読み込んでいます…</p>';
+  try { results = await api('/api/judge-admin/results?contestId=' + encodeURIComponent(id)); renderResults(); }
+  catch (e) { $('#resOut').innerHTML = `<ul class="msgs"><li class="e">読み込めませんでした：${esc(e.message)}</li></ul>`; }
+}
+function counts(row) { return MARKS.map(m => results.judges.filter(j => j.marks[row.key] === m).length); }
+function sortedRows() {
+  const rs = results.rows.slice();
+  if ($('#resSort').value === 'score') rs.sort((a, b) => { const A = counts(a), B = counts(b); for (let i = 0; i < A.length; i++) if (A[i] !== B[i]) return B[i] - A[i]; return 0; });
+  else rs.sort((a, b) => { const A = enoRank(a.eno), B = enoRank(b.eno); return A[0] - B[0] || A[1] - B[1] || A[2] - B[2]; });
+  return rs;
+}
+function renderResults() {
+  if (!results || !results.contest) { $('#resOut').innerHTML = '<p class="muted">大会が見つかりません。</p>'; return; }
+  const js = results.judges;
+  const rs = sortedRows();
+  $('#resOut').innerHTML = `<p class="muted">審査員 ${js.length}人・出場者 ${rs.length}人。マークの列は、各審査員が付けたマークです（空欄はまだ付けていない出場者）。</p>
+   <div class="tbl-wrap"><table class="num"><thead><tr><th>ナンバー</th><th>コンテスト</th><th>氏名</th><th>サロン</th>
+   ${js.map(j => `<th title="最終入力 ${esc((j.updatedAt || '').slice(0, 16).replace('T', ' '))}">${esc(j.name)}</th>`).join('')}
+   ${MARKS.map(m => `<th>${m}<br>の数</th>`).join('')}</tr></thead><tbody>
+   ${rs.map(r => { const c = counts(r); return `<tr><td class="c">${esc(r.eno)}</td><td class="c">${esc(r.contest)}</td><td class="l">${esc(r.name)}</td><td class="l">${esc(r.salon)}</td>
+     ${js.map(j => `<td class="c mk">${esc(j.marks[r.key] || '')}</td>`).join('')}${c.map(n => `<td>${n || ''}</td>`).join('')}</tr>`; }).join('')}
+   </tbody></table></div>`;
+  $('#mergeCard').hidden = js.length < 2;
+  $('#mergeList').innerHTML = js.map(j => `<label><input type="checkbox" value="${esc(j.key)}"> ${esc(j.name)}（${Object.keys(j.marks).length}人に付けた）</label>`).join('');
+  $('#mergeTo').innerHTML = js.map(j => `<option value="${esc(j.key)}">${esc(j.name)}</option>`).join('');
+}
+$('#csvBtn').onclick = () => {
+  if (!results || !results.contest) return;
+  const js = results.judges;
+  const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  const lines = [['ナンバー', 'コンテスト', '氏名', 'サロン', ...js.map(j => j.name), ...MARKS.map(m => m + 'の数')].map(q).join(',')];
+  sortedRows().forEach(r => lines.push([r.eno, r.contest, r.name, r.salon, ...js.map(j => j.marks[r.key] || ''), ...counts(r)].map(q).join(',')));
+  const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `審査結果_${results.contest.name}.csv`.replace(/[\\/:*?"<>|]/g, '_');
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+$('#mergeBtn').onclick = async () => {
+  const to = $('#mergeTo').value;
+  const from = [...document.querySelectorAll('#mergeList input:checked')].map(i => i.value).filter(k => k !== to);
+  if (!from.length) { await confirmDlg('まとめる名前にチェックを入れてください（まとめ先以外に1つ以上）。', '閉じる'); return; }
+  const names = from.map(k => (results.judges.find(j => j.key === k) || {}).name).join('、');
+  const toName = (results.judges.find(j => j.key === to) || {}).name;
+  if (!await confirmDlg(`「${names}」を「${toName}」にまとめます。`, 'まとめる')) return;
+  try {
+    const d = await api('/api/judge-admin/merge', { contestId: results.contest.id, from, to });
+    if (!d.ok) throw new Error((d.errors || []).join('\n'));
+    await loadResults();
+  } catch (e) { await confirmDlg('まとめられませんでした。\n' + e.message, '閉じる'); }
+};
+
+init();
+</script>
+</body>
+</html>

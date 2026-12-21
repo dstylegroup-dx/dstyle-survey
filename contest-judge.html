@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>出場者データ 審査シート</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#fffdfb; --surface:#ffffff; --sunk:#faf4ec; --ink:#2a2125; --muted:#7c6d66; --line:#ecdfd2;
+  --gold:#b0822a; --gold-soft:#f7ecd5; --rose:#cf3474; --rose-soft:#fce6ef;
+  --blue:#2b78c4; --blue-soft:#e4f0fb; --green:#4b9128; --green-soft:#e9f4e0;
+  --mincho:"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho",serif;
+  --gothic:"Zen Kaku Gothic New","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#16120f; --surface:#211b17; --sunk:#1b1612; --ink:#f4ece5; --muted:#b5a598; --line:#3a2f28;
+    --gold:#e2b964; --gold-soft:#3a2e1b; --rose:#f472a8; --rose-soft:#3c2030;
+    --blue:#7ab4ee; --blue-soft:#1c2b3b; --green:#93cf6c; --green-soft:#223020; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#16120f; --surface:#211b17; --sunk:#1b1612; --ink:#f4ece5; --muted:#b5a598; --line:#3a2f28;
+  --gold:#e2b964; --gold-soft:#3a2e1b; --rose:#f472a8; --rose-soft:#3c2030;
+  --blue:#7ab4ee; --blue-soft:#1c2b3b; --green:#93cf6c; --green-soft:#223020; color-scheme: dark;
+}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px);-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--gothic);font-size:16px;line-height:1.6}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--paper)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--paper);border-bottom:1px solid var(--line)}
+.bar-in{max-width:1400px;margin:0 auto;padding:14px 20px 12px;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+.ttl{font-family:var(--mincho);font-size:1.3rem;font-weight:700;margin:0;letter-spacing:.04em;flex:1 1 auto}
+.ttl small{font-family:var(--gothic);font-size:.8rem;font-weight:500;color:var(--muted);margin-left:.6em;letter-spacing:0}
+.who-bar{display:flex;gap:8px;align-items:center;font-size:.85rem;color:var(--muted)}
+.who-bar b{color:var(--ink)}
+.sync{font-size:.78rem;border-radius:12px;padding:2px 10px;background:var(--sunk);color:var(--muted)}
+.sync.warn{background:var(--rose-soft);color:var(--rose);font-weight:700}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%}
+.search{flex:1 1 180px;min-width:0;height:44px;border:1px solid var(--line);border-radius:22px;padding:0 16px;background:var(--surface)}
+.sel{height:44px;border:1px solid var(--line);border-radius:22px;padding:0 12px;background:var(--surface);max-width:100%}
+.btn{height:44px;border-radius:22px;border:1px solid var(--gold);background:var(--gold-soft);color:var(--ink);padding:0 18px;font-weight:700}
+.btn.ghost{border-color:var(--line);background:var(--surface);font-weight:500}
+.btn.small{height:36px;border-radius:18px;padding:0 12px;font-size:.82rem}
+main{max-width:1400px;margin:0 auto;padding:14px 20px 40px}
+.empty{padding:60px 20px;text-align:center;color:var(--muted)}
+.hint{font-size:.8rem;color:var(--muted);margin:8px 0 0}
+
+/* login */
+.login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+.login-box{width:100%;max-width:420px;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:32px 26px}
+.login-box h1{font-family:var(--mincho);font-size:1.4rem;margin:0 0 4px;letter-spacing:.04em}
+.login-box p{margin:0 0 20px;color:var(--muted);font-size:.88rem}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:16px;font-size:.85rem;font-weight:700;color:var(--muted)}
+.field input{height:48px;border:1px solid var(--line);border-radius:10px;padding:0 14px;background:var(--sunk);font-size:16px;font-weight:500;color:var(--ink)}
+.login-box .btn{width:100%;height:48px;border-radius:24px}
+.err{color:var(--rose);font-size:.88rem;margin:4px 0 12px;min-height:1.2em}
+
+/* table */
+.tbl-wrap{overflow:auto;max-height:calc(100vh - 175px);border:1px solid var(--line);border-radius:12px;background:var(--surface);-webkit-overflow-scrolling:touch}
+table{border-collapse:separate;border-spacing:0;font-size:.88rem;min-width:100%}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap;text-align:right;background:var(--surface)}
+thead th{position:sticky;background:var(--sunk);font-weight:700;font-size:.78rem;color:var(--muted);text-align:center;z-index:2}
+thead tr:first-child th{top:0;height:34px}
+thead tr:nth-child(2) th{top:34px;cursor:pointer;line-height:1.3}
+thead th[rowspan]{top:0}
+thead th.sortable{cursor:pointer}
+thead th[aria-sort]{color:var(--ink);background:var(--gold-soft)}
+thead th.grp-stage{color:var(--rose)} thead th.grp-camp{color:var(--gold)} thead th.grp-act{color:var(--blue)} thead th.grp-buy{color:var(--green)}
+.s0,.s1,.s2{position:sticky;z-index:1}
+.s0{left:0;width:84px;min-width:84px;text-align:center;padding:6px}
+.s1{left:84px;width:104px;min-width:104px;text-align:center;padding:6px}
+.s2{left:188px;min-width:150px;text-align:left;border-right:1px solid var(--line)}
+thead .s0,thead .s1,thead .s2{z-index:4}
+.nm{font-family:var(--mincho);font-weight:700;font-size:1rem}
+tbody tr{cursor:pointer}
+tbody tr:hover td{background:var(--sunk)}
+tbody tr.m-top td{background:var(--rose-soft)}
+td.top{color:var(--rose);font-weight:700}
+td.ok{color:var(--gold);text-align:center;font-weight:700}
+td.left{text-align:left;white-space:normal;min-width:180px}
+td.ctr{text-align:center}
+.pick{height:40px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-size:16px;padding:0 6px;cursor:pointer}
+.pick.mark{width:72px;font-size:18px;text-align:center}
+.ct{display:inline-block;min-width:76px;text-align:center;font-size:.8rem;font-weight:700;border-radius:14px;padding:3px 10px;background:var(--sunk);color:var(--muted)}
+.ct-0{background:var(--rose-soft);color:var(--rose)}
+.ct-1{background:var(--gold-soft);color:var(--gold)}
+.ct-2{background:var(--blue-soft);color:var(--blue)}
+.meta .ct{margin-left:6px;vertical-align:1px}
+.pick.set{border-color:var(--gold);background:var(--gold-soft);font-weight:700}
+.eno{display:inline-grid;place-items:center;min-width:88px;height:32px;border-radius:8px;background:var(--gold);color:#fff;font-weight:700;font-size:.95rem;letter-spacing:.02em;padding:0 8px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.eno.none{background:none;color:var(--muted);font-weight:500}
+#askDlg{z-index:30}
+
+/* detail */
+.scrim{position:fixed;inset:0;background:rgba(30,20,15,.45);z-index:20;display:none;align-items:flex-end;justify-content:center}
+.scrim.open{display:flex}
+@media (min-width:700px){.scrim{align-items:center}}
+.sheet{background:var(--surface);width:100%;max-width:760px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:20px 20px calc(24px + env(safe-area-inset-bottom,0px))}
+@media (min-width:700px){.sheet{border-radius:18px;max-height:88vh}}
+@media (prefers-reduced-motion:no-preference){.sheet{animation:up .22s ease-out}@keyframes up{from{transform:translateY(16px);opacity:.6}}}
+.sheet-hd{display:flex;gap:12px;align-items:flex-start;margin-bottom:14px}
+.who{min-width:0;flex:1}
+.name{font-family:var(--mincho);font-size:1.6rem;font-weight:700;line-height:1.3;margin:0;word-break:break-all}
+.meta{color:var(--muted);font-size:.88rem}
+.close{margin-left:auto;flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--sunk);font-size:1.2rem}
+.judge{display:flex;gap:12px;flex-wrap:wrap;background:var(--sunk);border-radius:12px;padding:12px;margin-bottom:12px}
+.judge label{display:flex;flex-direction:column;gap:4px;font-size:.78rem;color:var(--muted);font-weight:700}
+.nav{display:flex;gap:8px;margin:0 0 6px}
+.nav button{flex:1;height:40px;border-radius:20px;border:1px solid var(--line);background:var(--sunk)}
+.sec{border-top:1px solid var(--line);padding:14px 0}
+.sec h3{margin:0 0 10px;font-size:.95rem;display:flex;align-items:center;gap:8px}
+.sec h3::before{content:"";width:4px;height:1em;border-radius:2px;background:var(--c,var(--gold))}
+.facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin:0}
+.facts div{background:var(--sunk);border-radius:8px;padding:8px 10px}
+.facts dt{font-size:.75rem;color:var(--muted)}
+.facts dd{margin:0;font-weight:700;font-size:1.05rem}
+.bars{display:grid;gap:6px}
+.bars .row{display:grid;grid-template-columns:9.5em 1fr 4.5em;gap:8px;align-items:center;font-size:.88rem}
+.bars .track{height:10px;border-radius:5px;background:var(--sunk);overflow:hidden}
+.bars .fill{display:block;height:100%;background:var(--green);border-radius:5px}
+.bars .v{text-align:right}
+.bars .row.zero{color:var(--muted);opacity:.55}
+.total{display:flex;justify-content:space-between;align-items:baseline;margin-top:10px;padding-top:8px;border-top:1px dashed var(--line);font-weight:700}
+.total b{font-size:1.4rem}
+.row-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+</style>
+</head>
+<body>
+
+<!-- ログイン -->
+<div class="login" id="loginView" hidden>
+  <form class="login-box" id="loginForm" autocomplete="on">
+    <h1>出場者データ 審査シート</h1>
+    <p>審査員の方は、パスワードとお名前を入力してください。</p>
+    <label class="field">パスワード
+      <input id="pass" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" required>
+    </label>
+    <label class="field">お名前
+      <input id="judgeName" type="text" autocomplete="name" maxlength="40" placeholder="例：山田 花子" required>
+    </label>
+    <div class="err" id="loginErr" role="alert"></div>
+    <button class="btn" type="submit" id="loginBtn">はじめる</button>
+    <p class="hint" style="margin-top:14px">入力した審査はこの名前で記録されます。同じ名前で入れば、別のiPadからでも続きを入力できます。</p>
+  </form>
+</div>
+
+<!-- 審査シート -->
+<div id="appView" hidden>
+<header class="bar">
+  <div class="bar-in">
+    <h1 class="ttl">出場者データ 審査シート<small id="count"></small></h1>
+    <div class="who-bar"><span class="sync" id="sync" role="status"></span><span>審査員：<b id="whoName"></b></span><button class="btn ghost small" id="logout">審査員を切り替える</button></div>
+    <div class="tools">
+      <input class="search" id="q" type="search" placeholder="名前・サロン名・ナンバーで探す" aria-label="名前・サロン名・ナンバーで探す">
+      <select class="sel" id="fContest" aria-label="コンテストで絞り込む"></select>
+      <select class="sel" id="salon" aria-label="サロンで絞り込む"></select>
+      <select class="sel" id="sort" aria-label="並べ替え"></select>
+    </div>
+  </div>
+</header>
+<main id="main"><div class="empty">読み込んでいます…</div></main>
+</div>
+
+<div class="scrim" id="detail" role="dialog" aria-modal="true" aria-label="出場者の詳細"><div class="sheet" id="sheet"></div></div>
+<div class="scrim" id="askDlg" role="dialog" aria-modal="true" aria-label="確認"><div class="sheet" style="max-width:440px"><p id="askMsg" style="margin:0 0 6px;font-size:1rem"></p><div class="row-btns"><button class="btn" id="askOk">OK</button><button class="btn ghost" id="askNo">キャンセル</button></div></div></div>
+
+<script>
+const BASE_URL = location.hostname === 'localhost'
+  ? 'http://localhost:7071'
+  : 'https://func-dstyle-survey-gab2dwg3gdcqecgz.japaneast-01.azurewebsites.net';
+const LS_SESSION = 'judge.session.v1', LS_NAME = 'judge.name.v1', LS_PENDING = 'judge.pending.v1';
+
+const MARKS=["✿","◎","○","●","△"];
+const CONTESTS=["プロコン","Dstyle","メンズ"];
+const ENO_P=[["プ","プロコン"],["D","Dstyle"],["M","メンズ"]];
+const STAGE_GROUP="ステージ・資格";
+const isBuyGroup=g=>/商品購入金額/.test(g||"");
+
+let session=null;          // { token, name, exp }
+let contest=null, columns=[], products=[], rows=[], marks={};
+let TCOLS=[], sortKey="contest", list=[];
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num=v=>{if(v===""||v==null)return null;const n=Number(String(v).replace(/[−－]/g,"-").replace(/[,，\s円千人回]/g,""));return isNaN(n)?null:n};
+const fmt=v=>{const n=num(v);return n==null?(v?esc(v):"—"):n.toLocaleString("ja-JP")};
+const yes=v=>{if(v===true)return true;if(v===false)return false;const s=String(v??"").trim();return !!s&&!["×","✕","-","ー","－","0","なし","無"].includes(s)};
+const enoOf=r=>String(r.eno??"").trim();
+const enoRank=r=>{const m=enoOf(r).match(/^(プ|D|M)\s*(\d+)\s*[-ー－‐]\s*(\d+)$/);if(!m)return[99,99,99999];return[ENO_P.findIndex(x=>x[0]===m[1]),+m[2],+m[3]]};
+const sen=v=>v==null?null:Math.round(v/1000);          // 円 → 千円
+const markOf=r=>marks[r.key]||"";
+const markRank=r=>{const i=MARKS.indexOf(markOf(r));return i<0?99:i};
+
+// 表の値：キーから取り出す（x0… はExcelの列、p0… は商品購入金額）
+function val(r,k){
+  if(/^x\d+$/.test(k)) return (r.x||{})[k]??"";
+  if(/^p\d+$/.test(k)) return sen((r.p||[])[+k.slice(1)]);
+  if(k==="total") return sen(r.total);
+  return r[k];
+}
+
+/* ---- 列の組み立て（Excelの見出しに合わせて変わる） ---- */
+function periodLabel(){
+  const f=String(contest.periodFrom||""), t=String(contest.periodTo||"");
+  if(f.slice(0,4)&&f.slice(0,4)===t.slice(0,4)&&f.slice(5)==="01-01"&&t.slice(5)==="12-31") return f.slice(0,4)+"年";
+  const d=s=>s?s.slice(0,4)+"/"+String(+s.slice(5,7)):"";
+  return `${d(f)}〜${d(t)} `;
+}
+const split=p=>p.length>6?p.slice(0,Math.ceil(p.length/2))+"\n"+p.slice(Math.ceil(p.length/2)):p;
+function buildCols(){
+  const ex=c=>[c.id,c.label,c.kind==="flag"?"flag":c.kind==="text"?"left":""];
+  const stage=columns.filter(c=>c.group===STAGE_GROUP);
+  const buy=columns.filter(c=>isBuyGroup(c.group));
+  const plain=columns.filter(c=>!c.group);
+  const groups=[];
+  columns.filter(c=>c.group&&c.group!==STAGE_GROUP&&!isBuyGroup(c.group)).forEach(c=>{
+    let g=groups.find(x=>x.g===c.group); if(!g){g={g:c.group,cols:[]};groups.push(g)} g.cols.push(ex(c));
+  });
+  const cls=["grp-camp","grp-act"];
+  TCOLS=[
+    {g:"基本",cls:"",cols:[["age","年齢"],["salon","所属サロン","left"]]},
+    {g:STAGE_GROUP,cls:"grp-stage",cols:[["bc","BC\n総回数"],["sm","SM\nステージ"],["pm","PM\nステージ"],["er","エクセ\nレント\nローズ","flag"],["chief","チーフ","flag"],["dq","D資格","flag"],["gpc","GPC","flag2"],...stage.map(ex)]},
+    ...groups.map((g,i)=>({g:g.g,cls:cls[i%2],cols:g.cols})),
+    {g:`${periodLabel()} 商品購入金額（千円・税抜）`,cls:"grp-buy",cols:[...products.map((p,i)=>["p"+i,split(p)]),...buy.map(ex),["total","合計"]]},
+    ...(plain.length?[{g:"",cls:"",cols:plain.map(ex)}]:[])
+  ];
+}
+
+/* ---- 一覧 ---- */
+function compute(){
+  const q=$("#q").value.trim(), sal=$("#salon").value, ct=$("#fContest").value;
+  list=rows.filter(r=>(!q||(r.name+r.salon+enoOf(r)).includes(q))&&(!sal||r.salon===sal)&&(!ct||r.contest===ct));
+  const no=r=>rows.indexOf(r);
+  list.sort((a,b)=>{
+    if(sortKey==="no") return no(a)-no(b);
+    if(sortKey==="eno"){const A=enoRank(a),B=enoRank(b);return A[0]-B[0]||A[1]-B[1]||A[2]-B[2]||no(a)-no(b)}
+    if(sortKey==="contest"){const ci=r=>{const x=CONTESTS.indexOf(r.contest);return x<0?99:x};return String(a.salon||"￿").localeCompare(String(b.salon||"￿"),"ja")||ci(a)-ci(b)||no(a)-no(b)}
+    if(sortKey==="mark") return markRank(a)-markRank(b)||no(a)-no(b);
+    return ((num(val(b,sortKey))??-Infinity)-(num(val(a,sortKey))??-Infinity))||no(a)-no(b);
+  });
+}
+function filterOptions(){
+  const s=[...new Set(rows.map(r=>r.salon).filter(Boolean))].sort();
+  const cur=$("#salon").value;
+  $("#salon").innerHTML=`<option value="">すべてのサロン</option>`+s.map(x=>`<option${x===cur?" selected":""}>${esc(x)}</option>`).join("");
+  const cc=$("#fContest").value;
+  $("#fContest").innerHTML=`<option value="">すべてのコンテスト</option>`+[...new Set([...CONTESTS,...rows.map(r=>r.contest).filter(Boolean)])].map(x=>`<option${x===cc?" selected":""}>${esc(x)}</option>`).join("");
+  const opts=[["contest","サロン・コンテスト順"],["eno","ナンバー順"],["no","取り込んだ順"],["mark","審査順（✿→△）"],["total","購入合計が多い順"],["bc","BC総回数が多い順"],
+    ...columns.filter(c=>c.kind==="num").map(c=>[c.id,`${c.label}が多い順`])];
+  $("#sort").innerHTML=opts.map(([v,l])=>`<option value="${v}"${v===sortKey?" selected":""}>${esc(l)}</option>`).join("");
+}
+const markSel=(r,i)=>{const m=markOf(r);return `<select class="pick mark${m?" set":""}" data-f="mark" data-i="${i}" aria-label="${esc(r.name)}さんの審査"><option value="">－</option>${MARKS.map(x=>`<option${x===m?" selected":""}>${x}</option>`).join("")}</select>`};
+const contestTag=r=>r.contest?`<span class="ct ct-${CONTESTS.indexOf(r.contest)}">${esc(r.contest)}</span>`:"—";
+
+function tableHTML(){
+  const all=TCOLS.flatMap(g=>g.cols);
+  const max={};all.forEach(([k,,t])=>{if(!t)max[k]=Math.max(...list.map(r=>num(val(r,k))??-Infinity))});
+  const sa=k=>sortKey===k?' aria-sort="descending"':"";
+  let h=`<div class="tbl-wrap"><table class="num"><thead><tr>
+    <th class="s0 sortable" rowspan="2" data-k="mark"${sa("mark")}>審査</th>
+    <th class="s1 sortable" rowspan="2" data-k="eno"${sa("eno")}>ナンバー</th>
+    <th class="s2" rowspan="2">出場者名</th>
+    <th rowspan="2">コンテスト</th>`;
+  TCOLS.forEach(g=>h+=`<th colspan="${g.cols.length}" class="${g.cls}">${esc(g.g)}</th>`);
+  h+=`</tr><tr>`;
+  all.forEach(([k,l])=>h+=`<th data-k="${k}"${sa(k)}>${esc(l).replace(/\n/g,"<br>")}</th>`);
+  h+=`</tr></thead><tbody>`;
+  list.forEach((r,i)=>{
+    h+=`<tr data-i="${i}" class="${markOf(r)===MARKS[0]?"m-top":""}"><td class="s0">${markSel(r,i)}</td><td class="s1"><span class="eno${enoOf(r)?"":" none"}">${enoOf(r)?esc(enoOf(r)):"—"}</span></td><td class="s2"><span class="nm">${esc(r.name||"（DBに見つかりません）")}</span></td><td class="ctr">${contestTag(r)}</td>`;
+    all.forEach(([k,,t])=>{
+      const v=val(r,k);
+      if(t==="flag") h+=`<td class="ok">${yes(v)?"○":""}</td>`;
+      else if(t==="flag2") h+=`<td class="ok">${yes(v)?"○":'<span style="color:var(--muted);font-weight:500">ー</span>'}</td>`;
+      else if(t==="left") h+=`<td class="left">${esc(v)}</td>`;
+      else{const n=num(v);h+=`<td class="${n!=null&&n===max[k]&&n>0&&list.length>1?"top":""}">${fmt(v)}</td>`}
+    });
+    h+=`</tr>`;
+  });
+  return h+`</tbody></table></div><p class="hint">行をタップすると詳細が開きます。審査はその場で自動的に保存されます。列名をタップするとその項目の多い順に並び替わり、赤字は表示中の出場者の中での最大値です。</p>`;
+}
+function render(){
+  if(!contest){$("#count").textContent="";$("#main").innerHTML=`<div class="empty">いま公開中の大会はありません。主催者にお問い合わせください。</div>`;return}
+  compute();
+  $("#count").textContent=`${contest.name}・${list.length}名${list.length!==rows.length?"（全"+rows.length+"名）":""}`;
+  $("#main").innerHTML=list.length?tableHTML():`<div class="empty">該当する出場者がいません。検索語や絞り込みを変えてください。</div>`;
+}
+
+/* ---- 詳細 ---- */
+function openDetail(i){
+  const r=list[i];if(!r)return;
+  const vals=products.map((p,j)=>[p,sen(r.p[j])||0]).concat(columns.filter(c=>isBuyGroup(c.group)).map(c=>[c.label,num(r.x[c.id])||0]));
+  const mx=Math.max(1,...vals.map(v=>v[1]));
+  const fact=(l,v,u="")=>`<div><dt>${esc(l)}</dt><dd class="num">${fmt(v)}${num(v)!=null&&u?`<small style="font-weight:500;color:var(--muted)"> ${u}</small>`:""}</dd></div>`;
+  const flag=(l,v)=>`<div><dt>${esc(l)}</dt><dd>${yes(v)?(v===true||["○","◯","〇","●"].includes(String(v).trim())?"あり":esc(v)):"—"}</dd></div>`;
+  const exFact=c=>c.kind==="flag"?flag(c.label,r.x[c.id]):c.kind==="num"?fact(c.label,r.x[c.id]):`<div><dt>${esc(c.label)}</dt><dd style="font-weight:500;font-size:.95rem">${esc(r.x[c.id]||"—")}</dd></div>`;
+  const groups=[];columns.filter(c=>c.group&&c.group!==STAGE_GROUP&&!isBuyGroup(c.group)).forEach(c=>{let g=groups.find(x=>x.g===c.group);if(!g){g={g:c.group,cols:[]};groups.push(g)}g.cols.push(c)});
+  const gc=["var(--gold)","var(--blue)"];
+  const plain=columns.filter(c=>!c.group);
+  $("#sheet").innerHTML=`
+   <div class="sheet-hd"><span class="eno num" style="height:44px;font-size:1.05rem">${esc(enoOf(r)||"—")}</span>
+     <div class="who"><p class="name">${esc(r.name||"（DBに見つかりません）")}</p><div class="meta">${r.age!=null?esc(r.age)+"歳　":""}${esc(r.salon)}${r.contest?contestTag(r):""}</div></div>
+     <button class="close" data-close="detail" aria-label="閉じる">✕</button></div>
+   <div class="judge"><label>審査${markSel(r,i)}</label></div>
+   <div class="nav"><button id="prev"${i<=0?" disabled":""}>前の出場者</button><button id="next"${i>=list.length-1?" disabled":""}>次の出場者</button></div>
+   <section class="sec" style="--c:var(--rose)"><h3>ステージ・資格</h3><dl class="facts">
+     ${fact("BC総回数",r.bc,"回")}${fact("SMステージ",r.sm)}${fact("PMステージ",r.pm)}
+     ${flag("エクセレントローズ",r.er)}${flag("チーフ",r.chief)}${flag("D資格",r.dq)}<div><dt>GPC</dt><dd>${yes(r.gpc)?"○":"ー"}</dd></div>
+     ${columns.filter(c=>c.group===STAGE_GROUP).map(exFact).join("")}</dl></section>
+   ${groups.map((g,k)=>`<section class="sec" style="--c:${gc[k%2]}"><h3>${esc(g.g)}</h3><dl class="facts">${g.cols.map(exFact).join("")}</dl></section>`).join("")}
+   <section class="sec" style="--c:var(--green)"><h3>${esc(periodLabel())} 商品購入金額（千円・税抜）</h3><div class="bars num">
+     ${vals.map(([p,v])=>`<div class="row${v?"":" zero"}"><span>${esc(p)}</span><span class="track"><span class="fill" style="width:${v/mx*100}%"></span></span><span class="v">${v?v.toLocaleString("ja-JP"):"—"}</span></div>`).join("")}
+     </div><div class="total"><span>合計（他商品含む）</span><b class="num">${fmt(sen(r.total))} 千円</b></div></section>
+   ${plain.filter(c=>c.kind==="text").filter(c=>r.x[c.id]).map(c=>`<section class="sec"><h3>${esc(c.label)}</h3><div>${esc(r.x[c.id]).replace(/\n/g,"<br>")}</div></section>`).join("")}
+   ${plain.some(c=>c.kind!=="text")?`<section class="sec"><h3>そのほか</h3><dl class="facts">${plain.filter(c=>c.kind!=="text").map(exFact).join("")}</dl></section>`:""}`;
+  $("#detail").classList.add("open");$("#sheet").scrollTop=0;document.body.style.overflow="hidden";
+  $("#prev").onclick=()=>openDetail(i-1);$("#next").onclick=()=>openDetail(i+1);
+}
+function closeSheet(id){const el=$("#"+id);if(!el.classList.contains("open"))return;el.classList.remove("open");document.body.style.overflow=document.querySelector(".scrim.open")?"hidden":"";if(id==="detail")render()}
+
+/* ---- 確認ダイアログ ---- */
+function ask(msg,okLabel,noLabel){return new Promise(res=>{
+  $("#askMsg").textContent=msg;$("#askOk").textContent=okLabel||"OK";
+  const nb=$("#askNo");nb.hidden=noLabel===false;nb.textContent=noLabel||"キャンセル";
+  const done=v=>{$("#askDlg").classList.remove("open");document.body.style.overflow=document.querySelector(".scrim.open")?"hidden":"";res(v)};
+  $("#askOk").onclick=()=>done(true);nb.onclick=()=>done(false);
+  $("#askDlg").classList.add("open");document.body.style.overflow="hidden";
+})}
+
+/* ---- ログイン ---- */
+function loadSession(){try{const s=JSON.parse(localStorage.getItem(LS_SESSION)||"null");return s&&s.exp>Date.now()?s:null}catch(e){return null}}
+function showLogin(msg){
+  $("#appView").hidden=true;$("#loginView").hidden=false;
+  $("#judgeName").value=localStorage.getItem(LS_NAME)||$("#judgeName").value||"";
+  $("#loginErr").textContent=msg||"";
+  ($("#judgeName").value?$("#pass"):$("#judgeName")).focus();
+}
+$("#loginForm").onsubmit=async e=>{
+  e.preventDefault();
+  const btn=$("#loginBtn");btn.disabled=true;$("#loginErr").textContent="";
+  try{
+    const res=await fetch(BASE_URL+"/api/judge-auth",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({passphrase:$("#pass").value,name:$("#judgeName").value})});
+    const d=await res.json().catch(()=>({}));
+    if(!res.ok){$("#loginErr").textContent=d.error||"ログインできませんでした。";return}
+    session={token:d.token,name:d.name,exp:Date.now()+8*60*60*1000-60000};
+    localStorage.setItem(LS_SESSION,JSON.stringify(session));localStorage.setItem(LS_NAME,d.name);
+    $("#pass").value="";
+    await start();
+  }catch(err){$("#loginErr").textContent="通信できませんでした。回線を確かめてからお試しください。"}
+  finally{btn.disabled=false}
+};
+$("#logout").onclick=async()=>{
+  if(pendingCount()&&!await ask("まだ送れていない審査があります。審査員を切り替えると、送れていない分は失われます。","切り替える"))return;
+  localStorage.removeItem(LS_SESSION);localStorage.removeItem(LS_PENDING);session=null;showLogin();
+};
+
+/* ---- データと審査の保存 ---- */
+async function api(path,opt){
+  const res=await fetch(BASE_URL+path,Object.assign({},opt,{headers:Object.assign({"x-admin-token":session.token},opt&&opt.body?{"Content-Type":"application/json"}:{})}));
+  if(res.status===401){localStorage.removeItem(LS_SESSION);session=null;showLogin("ログインの有効期限が切れました。もう一度入力してください。");throw new Error("401")}
+  const d=await res.json().catch(()=>({}));
+  if(!res.ok){const e=new Error(d.error||("HTTP "+res.status));e.status=res.status;throw e}
+  return d;
+}
+async function start(){
+  $("#loginView").hidden=true;$("#appView").hidden=false;
+  $("#whoName").textContent=session.name;
+  $("#main").innerHTML=`<div class="empty">読み込んでいます…</div>`;
+  try{
+    const d=await api("/api/judge-sheet");
+    contest=d.contest;columns=d.columns||[];products=d.products||[];rows=d.rows||[];marks=d.marks||{};
+    if(contest){
+      const p=getPending();
+      if(p.contestId===contest.id) Object.assign(marks,p.marks); else localStorage.removeItem(LS_PENDING);
+      buildCols();
+    }
+    filterOptions();render();updateSync();flush();
+  }catch(e){if(e.message!=="401")$("#main").innerHTML=`<div class="empty">読み込めませんでした。回線を確かめてから、画面を読み込み直してください。</div>`}
+}
+function getPending(){try{return JSON.parse(localStorage.getItem(LS_PENDING)||"null")||{marks:{}}}catch(e){return{marks:{}}}}
+function pendingCount(){const p=getPending();return contest&&p.contestId===contest.id?Object.keys(p.marks||{}).length:0}
+function updateSync(){
+  const n=pendingCount(),el=$("#sync");
+  el.classList.toggle("warn",n>0);
+  el.textContent=n?`未送信 ${n}件（つながったら送ります）`:"保存済み";
+}
+function setMark(r,m){
+  marks[r.key]=m;
+  const p=getPending();if(p.contestId!==contest.id){p.contestId=contest.id;p.marks={}}
+  p.marks[r.key]=m;localStorage.setItem(LS_PENDING,JSON.stringify(p));
+  updateSync();flush();
+}
+let flushing=false;
+async function flush(){
+  if(flushing||!session||!contest)return;
+  const p=getPending();if(p.contestId!==contest.id||!Object.keys(p.marks||{}).length)return;
+  flushing=true;
+  const sent=Object.assign({},p.marks);
+  try{
+    await api("/api/judge-mark",{method:"POST",body:JSON.stringify({contestId:contest.id,marks:sent})});
+    const now=getPending();Object.keys(sent).forEach(k=>{if(now.marks[k]===sent[k])delete now.marks[k]});
+    localStorage.setItem(LS_PENDING,JSON.stringify(now));
+  }catch(e){
+    if(e.status===409){localStorage.removeItem(LS_PENDING);await ask(e.message,"読み込み直す",false);location.reload();return}
+  }finally{flushing=false;updateSync()}
+  if(pendingCount()&&Object.keys(getPending().marks).some(k=>getPending().marks[k]!==sent[k]))flush();
+}
+window.addEventListener("online",flush);
+setInterval(flush,20000);
+
+/* ---- events ---- */
+document.addEventListener("change",e=>{
+  const s=e.target.closest("select.pick");if(!s)return;
+  const r=list[+s.dataset.i];if(!r)return;
+  setMark(r,s.value);
+  s.classList.toggle("set",!!s.value);
+  const tr=s.closest("tr");if(tr)tr.classList.toggle("m-top",s.value===MARKS[0]);
+});
+$("#main").addEventListener("click",e=>{
+  if(e.target.closest("select,textarea"))return;
+  const th=e.target.closest("thead th[data-k]");
+  if(th){sortKey=th.dataset.k;if([...$("#sort").options].some(o=>o.value===sortKey))$("#sort").value=sortKey;render();return}
+  const t=e.target.closest("tbody tr[data-i]");if(t)openDetail(+t.dataset.i);
+});
+document.addEventListener("click",e=>{const c=e.target.closest("[data-close]");if(c)closeSheet(c.dataset.close)});
+$("#detail").addEventListener("click",e=>{if(e.target.id==="detail")closeSheet("detail")});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet("detail")});
+$("#q").oninput=render;$("#salon").onchange=render;$("#fContest").onchange=render;
+$("#sort").onchange=e=>{sortKey=e.target.value;render()};
+
+session=loadSession();
+if(session) start(); else showLogin();
+</script>
+</body>
+</html>
