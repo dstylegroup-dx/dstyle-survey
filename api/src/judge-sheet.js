@@ -6,10 +6,21 @@
 // ====================================================
 const crypto = require('crypto');
 
-// DBから出す商品購入金額（インソールはDBで特定できないため、Excelで入力してもらう）
+// DBから出す商品購入金額
 // 判定には l2_tableau.orders_history の大分類・中分類を使う（半角カナ）
 //   major：大分類の番号（"10-体型補整下着" の "10"）
 //   mid  ：中分類の名前から大分類の部分を除いたもの（"10-ﾀﾞｲｱｼﾞｪﾝﾇ" など）
+//   code ：品番（インソールは分類では見分けられないため、品番で判定する）
+// インソールの品番（指定いただいたもの＋同じ商品の旧品番。サロン向けサンプル・備品は含めない）
+const INSOLE_CODES = new Set([
+    '00I69', '00I70',                   // ディアンジェ インソール 1st・2nd（インソールセット 0AM の中身）
+    '00I71', '00I72', '00I73',          // インソール 2nd 追加購入
+    '00Q53',                            // スポーツインソール
+    '00F93', '00F94',                   // 旧品番：ディアンジェ インソール 1st・2nd
+    '00G39', '00G40', '00G41',          // 旧品番：インソール 2nd 追加購入
+    '0V831', '0V832', '0V833', '0V834', '0V835', '0V836'   // 旧品番：ディアンジェ インソール
+]);
+const INSOLE_COURSES = new Set(['0AM']);   // ディアンジェ インソールセット
 const PRODUCTS = [
     { label: 'ダイアジェンヌ',         test: (major, mid) => major === '10' && (/ﾀﾞｲｱｼﾞｪﾝﾇ|ﾅｲﾄｼﾞｪﾝﾇ/.test(mid) || /^(11|15)-/.test(mid)) }, // 毎年のコレクション（11-・15-）とナイトジェンヌを含む
     { label: 'リセシリーズ',           test: (major, mid) => major === '10' && /ﾘｾ/.test(mid) },
@@ -23,6 +34,7 @@ const PRODUCTS = [
     { label: 'バオグリーンファイバー', test: (major, mid) => major === '30' && /^\d+-ﾊﾞｵｸﾞﾘｰﾝ/.test(mid) },
     { label: 'ディアナージュ',         test: (major) => major === '50' },                                                          // 大分類「化粧品（ディアナージュ）」全体
     { label: 'ウィッグ',               test: (major) => major === '55' },                                                          // 大分類「ウィッグ」全体
+    { label: 'インソール',             test: (major, mid, code) => INSOLE_CODES.has(code) },
     { label: 'ノエマプロシリーズ',     test: (major, mid) => /ﾉｴﾏ\s*ﾌﾟﾛ/.test(mid) },
     { label: 'プラチナ美ウォーター',   test: (major, mid) => /ﾌﾟﾗﾁﾅ美ｳｫｰﾀｰ/.test(mid) }
 ];
@@ -181,11 +193,12 @@ function sumPurchases(lines) {
         if (!result.has(dia)) result.set(dia, { p: PRODUCTS.map(() => 0), total: 0 });
         return result.get(dia);
     };
-    const productIndex = (major, mid) => {
-        const mj = String(major || '').split('-')[0];
-        const md = String(mid || '').replace(/^[^:]*:/, '');
+    const productIndex = (line) => {
+        const mj = String(line.major || '').split('-')[0];
+        const md = String(line.mid || '').replace(/^[^:]*:/, '');
+        const code = String(line.product_code || '').trim();
         if (DISCOUNT_MID.test(md)) return -1;
-        return PRODUCTS.findIndex(p => p.test(mj, md));
+        return PRODUCTS.findIndex(p => p.test(mj, md, code));
     };
     const byApp = new Map();
     lines.forEach(l => {
@@ -201,16 +214,21 @@ function sumPurchases(lines) {
             if (amount <= 0) return;
             if (!l.product_code && l.course_cd) {
                 const parts = items.filter(x => x.product_code && x.course_cd === l.course_cd);
+                // 中身の行がないインソールセットは、セットの金額をそのままインソールに入れる
+                if (!parts.length && INSOLE_COURSES.has(String(l.course_cd).trim())) {
+                    acc.p[PRODUCTS.findIndex(p => p.label === 'インソール')] += amount;
+                    return;
+                }
                 const weights = parts.map(x => Math.max(0, (Number(x.unit_price) || 0) * (Number(x.quantity) || 1)));
                 const sum = weights.reduce((a, b) => a + b, 0);
                 parts.forEach((x, i) => {
-                    const idx = productIndex(x.major, x.mid);
+                    const idx = productIndex(x);
                     if (idx < 0) return;
                     acc.p[idx] += sum > 0 ? amount * weights[i] / sum : amount / parts.length;
                 });
                 return;
             }
-            const idx = productIndex(l.major, l.mid);
+            const idx = productIndex(l);
             if (idx >= 0) acc.p[idx] += amount;
         });
     });
