@@ -128,8 +128,11 @@ async function fetchMemberData(pool, schema, codes, params) {
     const S = schema || 'public';
     const list = [...new Set(codes)];
     const [cust, lic, mem, bc, orders] = await Promise.all([
-        pool.query(`SELECT diana_code AS dia, last_name_kanji, first_name_kanji, birth_date::text AS birth
-                    FROM ${S}.customer_master WHERE transfer_delete_flag::text = '0' AND diana_code = ANY($1::text[])`, [list]),
+        // salon_name：会員マスタのサロンコードから引いたサロン名（ボディチェックの記録がない人のサロン名に使う）
+        pool.query(`SELECT c.diana_code AS dia, c.last_name_kanji, c.first_name_kanji, c.birth_date::text AS birth, s.sln_nm AS salon_name
+                    FROM ${S}.customer_master c
+                    LEFT JOIN ${S}.sss_sln_mst s ON s.sln_cd = c.salon_code
+                    WHERE c.transfer_delete_flag::text = '0' AND c.diana_code = ANY($1::text[])`, [list]),
         pool.query(`SELECT "DIA_CD" AS dia, "SM_GRD" AS sm, "PM_GRD" AS pm, "EXR_DIV" AS er, "DAD_DIV" AS dq, "MEMBER_TYP" AS typ
                     FROM ${S}.license WHERE "DIA_CD" = ANY($1::text[])`, [list]),
         pool.query(`SELECT diana_cd AS dia, gp_club_type FROM ${S}.member_tbl
@@ -219,7 +222,8 @@ async function buildSheet(pool, schema, input, params) {
             found: !!c,
             name: c ? ((c.last_name_kanji || '') + ' ' + (c.first_name_kanji || '')).trim() : '',
             age,
-            salon: b && b.salon ? String(b.salon).trim() : '',
+            // サロン名：最新のボディチェックの記録から。記録がなければ、会員マスタのサロンコードから
+            salon: String((b && b.salon) || (c && c.salon_name) || '').trim(),
             bc: b ? b.cnt : 0,
             sm: l ? gradeText(l.sm) : '',
             pm: l ? gradeText(l.pm) : '',
