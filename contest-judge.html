@@ -164,8 +164,9 @@ td.ctr{text-align:center}
     <h1 class="ttl">出場者データ 審査シート<small id="count"></small></h1>
     <div class="who-bar"><span class="sync" id="sync" role="status"></span><span>審査員：<b id="whoName"></b></span><button class="btn ghost small" id="logout">審査員を切り替える</button></div>
     <div class="tools">
-      <input class="search" id="q" type="search" placeholder="名前・サロン名・ナンバーで探す" aria-label="名前・サロン名・ナンバーで探す">
+      <input class="search" id="q" type="search" placeholder="名前・サロン名・会場・ナンバーで探す" aria-label="名前・サロン名・会場・ナンバーで探す">
       <select class="sel" id="fContest" aria-label="コンテストで絞り込む"></select>
+      <select class="sel" id="venue" aria-label="会場で絞り込む"></select>
       <select class="sel" id="salon" aria-label="サロンで絞り込む"></select>
       <select class="sel" id="sort" aria-label="並べ替え"></select>
     </div>
@@ -185,7 +186,6 @@ const LS_SESSION = 'judge.session.v1', LS_NAME = 'judge.name.v1', LS_PENDING = '
 
 const MARKS=["✿","◎","○","●","△"];
 const CONTESTS=["プロコン","Dstyle","メンズ"];
-const ENO_P=[["プ","プロコン"],["D","Dstyle"],["M","メンズ"]];
 const STAGE_GROUP="ステージ・資格";
 const isBuyGroup=g=>/商品購入金額/.test(g||"");
 
@@ -199,7 +199,6 @@ const num=v=>{if(v===""||v==null)return null;const n=Number(String(v).replace(/[
 const fmt=v=>{const n=num(v);return n==null?(v?esc(v):"—"):n.toLocaleString("ja-JP")};
 const yes=v=>{if(v===true)return true;if(v===false)return false;const s=String(v??"").trim();return !!s&&!["×","✕","-","ー","－","0","なし","無"].includes(s)};
 const enoOf=r=>String(r.eno??"").trim();
-const enoRank=r=>{const m=enoOf(r).match(/^(プ|D|M)\s*(\d+)\s*[-ー－‐]\s*(\d+)$/);if(!m)return[99,99,99999];return[ENO_P.findIndex(x=>x[0]===m[1]),+m[2],+m[3]]};
 const sen=v=>v==null?null:Math.round(v/1000);          // 円 → 千円
 const markOf=r=>marks[r.key]||"";
 const markRank=r=>{const i=MARKS.indexOf(markOf(r));return i<0?99:i};
@@ -241,13 +240,16 @@ function buildCols(){
 
 /* ---- 一覧 ---- */
 function compute(){
-  const q=$("#q").value.trim(), sal=$("#salon").value, ct=$("#fContest").value;
-  list=rows.filter(r=>(!q||(r.name+r.salon+enoOf(r)).includes(q))&&(!sal||r.salon===sal)&&(!ct||r.contest===ct));
+  const q=$("#q").value.trim(), sal=$("#salon").value, ct=$("#fContest").value, ven=$("#venue").value;
+  list=rows.filter(r=>(!q||(r.name+r.salon+(r.venue||"")+enoOf(r)).includes(q))&&(!sal||r.salon===sal)&&(!ct||r.contest===ct)&&(!ven||r.venue===ven));
+  const ci=r=>{const x=CONTESTS.indexOf(r.contest);return x<0?99:x};
   const no=r=>rows.indexOf(r);
   list.sort((a,b)=>{
     if(sortKey==="no") return no(a)-no(b);
-    if(sortKey==="eno"){const A=enoRank(a),B=enoRank(b);return A[0]-B[0]||A[1]-B[1]||A[2]-B[2]||no(a)-no(b)}
-    if(sortKey==="contest"){const ci=r=>{const x=CONTESTS.indexOf(r.contest);return x<0?99:x};return String(a.salon||"￿").localeCompare(String(b.salon||"￿"),"ja")||ci(a)-ci(b)||no(a)-no(b)}
+    // ナンバー順：コンテスト区分の順 → ナンバー（数字の大小も考えて並べる）
+    if(sortKey==="eno") return ci(a)-ci(b)||enoOf(a).localeCompare(enoOf(b),"ja",{numeric:true})||no(a)-no(b);
+    if(sortKey==="venue") return String(a.venue||"￿").localeCompare(String(b.venue||"￿"),"ja")||ci(a)-ci(b)||enoOf(a).localeCompare(enoOf(b),"ja",{numeric:true});
+    if(sortKey==="contest"){return String(a.salon||"￿").localeCompare(String(b.salon||"￿"),"ja")||ci(a)-ci(b)||no(a)-no(b)}
     if(sortKey==="mark") return markRank(a)-markRank(b)||no(a)-no(b);
     return ((num(val(b,sortKey))??-Infinity)-(num(val(a,sortKey))??-Infinity))||no(a)-no(b);
   });
@@ -257,8 +259,11 @@ function filterOptions(){
   const cur=$("#salon").value;
   $("#salon").innerHTML=`<option value="">すべてのサロン</option>`+s.map(x=>`<option${x===cur?" selected":""}>${esc(x)}</option>`).join("");
   const cc=$("#fContest").value;
+  const vs=[...new Set(rows.map(r=>r.venue).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ja")), cv=$("#venue").value;
+  $("#venue").hidden=!vs.length;
+  $("#venue").innerHTML=`<option value="">すべての会場</option>`+vs.map(x=>`<option${x===cv?" selected":""}>${esc(x)}</option>`).join("");
   $("#fContest").innerHTML=`<option value="">すべてのコンテスト</option>`+[...new Set([...CONTESTS,...rows.map(r=>r.contest).filter(Boolean)])].map(x=>`<option${x===cc?" selected":""}>${esc(x)}</option>`).join("");
-  const opts=[["contest","サロン・コンテスト順"],["eno","ナンバー順"],["no","取り込んだ順"],["mark","審査順（✿→△）"],["total","購入合計が多い順"],["bc","BC総回数が多い順"],
+  const opts=[["contest","サロン・コンテスト順"],["eno","ナンバー順"],["venue","会場順"],["no","取り込んだ順"],["mark","審査順（✿→△）"],["total","購入合計が多い順"],["bc","BC総回数が多い順"],
     ...columns.filter(c=>c.kind==="num").map(c=>[c.id,`${c.label}が多い順`])];
   $("#sort").innerHTML=opts.map(([v,l])=>`<option value="${v}"${v===sortKey?" selected":""}>${esc(l)}</option>`).join("");
 }
@@ -273,13 +278,14 @@ function tableHTML(){
     <th class="s0 sortable" rowspan="2" data-k="mark"${sa("mark")}>審査</th>
     <th class="s1 sortable" rowspan="2" data-k="eno"${sa("eno")}>ナンバー</th>
     <th class="s2" rowspan="2">出場者名</th>
-    <th rowspan="2">コンテスト</th>`;
+    <th rowspan="2">コンテスト</th>
+    <th rowspan="2" class="sortable" data-k="venue"${sa("venue")}>会場</th>`;
   TCOLS.forEach(g=>h+=`<th colspan="${g.cols.length}" class="${g.cls}">${esc(g.g)}</th>`);
   h+=`</tr><tr>`;
   all.forEach(([k,l])=>h+=`<th data-k="${k}"${sa(k)}>${esc(l).replace(/\n/g,"<br>")}</th>`);
   h+=`</tr></thead><tbody>`;
   list.forEach((r,i)=>{
-    h+=`<tr data-i="${i}" class="${markOf(r)===MARKS[0]?"m-top":""}"><td class="s0">${markSel(r,i)}</td><td class="s1"><span class="eno${enoOf(r)?"":" none"}">${enoOf(r)?esc(enoOf(r)):"—"}</span></td><td class="s2"><span class="nm">${esc(r.name||"（DBに見つかりません）")}</span></td><td class="ctr">${contestTag(r)}</td>`;
+    h+=`<tr data-i="${i}" class="${markOf(r)===MARKS[0]?"m-top":""}"><td class="s0">${markSel(r,i)}</td><td class="s1"><span class="eno${enoOf(r)?"":" none"}">${enoOf(r)?esc(enoOf(r)):"—"}</span></td><td class="s2"><span class="nm">${esc(r.name||"（DBに見つかりません）")}</span></td><td class="ctr">${contestTag(r)}</td><td class="ctr">${esc(r.venue||"—")}</td>`;
     all.forEach(([k,,t])=>{
       const v=val(r,k);
       if(t==="flag") h+=`<td class="ok">${yes(v)?"○":""}</td>`;
@@ -311,7 +317,7 @@ function openDetail(i){
   const plain=columns.filter(c=>!c.group);
   $("#sheet").innerHTML=`
    <div class="sheet-hd"><span class="eno num" style="height:44px;font-size:1.05rem">${esc(enoOf(r)||"—")}</span>
-     <div class="who"><p class="name">${esc(r.name||"（DBに見つかりません）")}</p><div class="meta">${r.age!=null?esc(r.age)+"歳　":""}${esc(r.salon)}${r.contest?contestTag(r):""}</div></div>
+     <div class="who"><p class="name">${esc(r.name||"（DBに見つかりません）")}</p><div class="meta">${r.age!=null?esc(r.age)+"歳　":""}${esc(r.salon)}${r.venue?"　会場："+esc(r.venue):""}${r.contest?contestTag(r):""}</div></div>
      <button class="close" data-close="detail" aria-label="閉じる">✕</button></div>
    <div class="judge"><label>審査${markSel(r,i)}</label></div>
    <div class="nav"><button id="prev"${i<=0?" disabled":""}>前の出場者</button><button id="next"${i>=list.length-1?" disabled":""}>次の出場者</button></div>
@@ -437,7 +443,7 @@ $("#main").addEventListener("click",e=>{
 document.addEventListener("click",e=>{const c=e.target.closest("[data-close]");if(c)closeSheet(c.dataset.close)});
 $("#detail").addEventListener("click",e=>{if(e.target.id==="detail")closeSheet("detail")});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet("detail")});
-$("#q").oninput=render;$("#salon").onchange=render;$("#fContest").onchange=render;
+$("#q").oninput=render;$("#salon").onchange=render;$("#fContest").onchange=render;$("#venue").onchange=render;
 $("#sort").onchange=e=>{sortKey=e.target.value;render()};
 
 session=loadSession();

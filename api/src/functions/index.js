@@ -3537,7 +3537,8 @@ function judgeInputOf(contest) {
     return {
         contestDate: contest.contestDate, periodFrom: contest.periodFrom, periodTo: contest.periodTo,
         columns: cols.map(c => ({ group: c.group, label: c.label })),
-        rows: (contest.rows || []).map(r => ({ line: r.line, eno: r.eno, dia: r.dia, x: cols.map(c => (r.x || {})[c.id]) }))
+        rows: (contest.rows || []).map(r => ({ line: r.line, eno: r.eno, dia: r.dia, contest: r.contest, division: r.division, venue: r.venue,
+                                               x: cols.map(c => (r.x || {})[c.id]) }))
     };
 }
 
@@ -3638,7 +3639,7 @@ app.http('judgeAdmin', {
                 })).sort((a, b) => a.name.localeCompare(b.name, 'ja'));
                 return secureJson({
                     contest: judgeContestMeta(contest),
-                    rows: (contest.rows || []).map(r => ({ key: r.key, eno: r.eno, contest: r.contest, name: r.name, salon: r.salon })),
+                    rows: (contest.rows || []).map(r => ({ key: r.key, eno: r.eno, contest: r.contest, venue: r.venue || '', division: r.division || '', name: r.name, salon: r.salon })),
                     judges: list
                 });
             }

@@ -120,7 +120,7 @@ tr.warn td{background:var(--rose-soft)}
 
       <div class="card">
         <h2><span class="step">1</span>Excel（またはCSV）を選ぶ</h2>
-        <p class="muted" style="margin:0 0 10px">見出しは2段です（1行目にグループ名、2行目に項目名）。「ナンバー」と「ダイアナコード」の列は必ず入れてください。
+        <p class="muted" style="margin:0 0 10px">見出しは2段です（1行目にグループ名、2行目に項目名）。「ダイアナコード」「ナンバー」の列は必ず入れてください。「コンテスト区分」「出場区分」「会場」の列も、ひな形の見出しのまま使います。
           <a href="/templates/contest-judge-template.xlsx" download="出場者データ_ひな形.xlsx">ひな形をダウンロード</a></p>
         <div class="drop" id="drop">
           <input type="file" id="file" accept=".xlsx,.xls,.csv" hidden>
@@ -373,6 +373,10 @@ function parseSheet(ws) {
   const head = (grid[h] || []).map(norm);
   const grp = h > 0 ? (grid[h - 1] || []).map(norm) : [];
   const ie = head.indexOf('ナンバー'), id = head.findIndex(v => v.includes('ダイアナコード'));
+  // 決まった列（コンテスト区分・出場区分・会場）。ないときは -1
+  const ic = head.findIndex(v => v === 'コンテスト区分' || v === 'コンテスト');
+  const iv = head.indexOf('会場'), idv = head.indexOf('出場区分');
+  const fixed = [ie, id, ic, iv, idv];
   const width = Math.max(...grid.slice(h).map(r => (r || []).length));
   const data = [];
   for (let i = h + 1; i < grid.length; i++) {
@@ -382,12 +386,19 @@ function parseSheet(ws) {
   }
   const other = [];
   for (let c = 0; c < width; c++) {
-    if (c === ie || c === id) continue;
+    if (fixed.includes(c)) continue;
     if (!head[c] && !grp[c] && !data.some(d => norm(d.r[c]))) continue;
     other.push(c);
   }
   const columns = other.map(c => ({ group: grp[c] || '', label: head[c] || ('列' + (c + 1)) }));
-  const rows = data.map(d => ({ line: d.line, eno: norm(d.r[ie]), dia: norm(d.r[id]), x: other.map(c => String(d.r[c] ?? '').trim()) }));
+  const cell = (d, c) => c < 0 ? '' : String(d.r[c] ?? '').trim();
+  const rows = data.map(d => ({
+    line: d.line, eno: cell(d, ie), dia: norm(d.r[id]),
+    contest: cell(d, ic), venue: cell(d, iv), division: cell(d, idv),
+    x: other.map(c => String(d.r[c] ?? '').trim())
+  }));
+  if (ic < 0) warnings.push('「コンテスト区分」の列がないため、ナンバーの頭文字（プ・D・M）から決めます。');
+  if (iv < 0) warnings.push('「会場」の列がありません。審査シートの会場は空欄になります。');
   if (!rows.length) errors.push('出場者の行がありません。');
   if (rows.length > 1000) errors.push('出場者は1000人までです。');
   return { columns, rows, errors, warnings };
@@ -396,6 +407,7 @@ function showParsed() {
   const p = parsed;
   const out = [];
   if (p.errors && p.errors.length) out.push(`<ul class="msgs">${p.errors.map(e => `<li class="e">${esc(e)}</li>`).join('')}</ul>`);
+  if (p.warnings && p.warnings.length && !(p.errors || []).length) out.push(`<ul class="msgs">${p.warnings.map(e => `<li class="w">${esc(e)}</li>`).join('')}</ul>`);
   if (p.rows && p.rows.length && !(p.errors || []).length) {
     const groups = [];
     p.columns.forEach(c => { const g = c.group || '（グループなし）'; let x = groups.find(y => y.g === g); if (!x) { x = { g, ls: [] }; groups.push(x); } x.ls.push(c.label); });
@@ -449,12 +461,12 @@ function renderPreview() {
     : `<ul class="msgs"><li class="ok">全員の会員DBの値が見つかりました。</li></ul>`;
   $('#previewOut').innerHTML = `${warn}
    <div class="tbl-wrap" style="margin-top:10px"><table class="num"><thead><tr>
-     <th>ナンバー</th><th>コンテスト</th><th>氏名</th><th>年齢</th><th>サロン</th><th>BC</th><th>SM</th><th>PM</th><th>ER</th><th>チーフ</th><th>D資格</th><th>GPC</th>
+     <th>ナンバー</th><th>コンテスト</th><th>出場区分</th><th>会場</th><th>氏名</th><th>年齢</th><th>サロン</th><th>BC</th><th>SM</th><th>PM</th><th>ER</th><th>チーフ</th><th>D資格</th><th>GPC</th>
      ${d.products.map(p => `<th>${esc(p)}</th>`).join('')}<th>購入合計<br>（千円）</th>
      ${d.columns.map(c => `<th>${c.group ? esc(c.group) + '<br>' : ''}${esc(c.label)}</th>`).join('')}
    </tr></thead><tbody>
    ${d.rows.map(r => `<tr class="${r.warn.length ? 'warn' : ''}" title="${esc(r.warn.join('、'))}">
-     <td class="c">${esc(r.eno)}</td><td class="c">${esc(r.contest)}</td><td class="l">${esc(r.name || '（見つかりません）')}</td><td>${r.age ?? '—'}</td><td class="l">${esc(r.salon)}</td>
+     <td class="c">${esc(r.eno)}</td><td class="c">${esc(r.contest)}</td><td class="c">${esc(r.division)}</td><td class="c">${esc(r.venue)}</td><td class="l">${esc(r.name || '（見つかりません）')}</td><td>${r.age ?? '—'}</td><td class="l">${esc(r.salon)}</td>
      <td>${r.bc}</td><td>${esc(r.sm)}</td><td>${esc(r.pm)}</td><td class="c">${flag(r.er)}</td><td class="c">${flag(r.chief)}</td><td class="c">${flag(r.dq)}</td><td class="c">${flag(r.gpc)}</td>
      ${r.p.map(v => `<td>${yen(v)}</td>`).join('')}<td>${yen(r.total)}</td>
      ${d.columns.map(c => xcell(c, r.x[c.id])).join('')}</tr>`).join('')}
@@ -482,8 +494,9 @@ $('#publishBtn').onclick = async () => {
 };
 
 // ============================================================ 審査結果
-const ENO_P = ['プ', 'D', 'M'];
-const enoRank = e => { const m = String(e || '').match(/^(プ|D|M)(\d+)-(\d+)$/); return m ? [ENO_P.indexOf(m[1]), +m[2], +m[3]] : [99, 99, 99999]; };
+const CONTEST_ORDER = ['プロコン', 'Dstyle', 'メンズ'];
+const ci = r => { const i = CONTEST_ORDER.indexOf(r.contest); return i < 0 ? 99 : i; };
+const byEno = (a, b) => ci(a) - ci(b) || String(a.eno).localeCompare(String(b.eno), 'ja', { numeric: true });
 $('#resContest').onchange = loadResults; $('#resReload').onclick = loadResults; $('#resSort').onchange = renderResults;
 async function loadResults() {
   const id = $('#resContest').value;
@@ -496,7 +509,7 @@ function counts(row) { return MARKS.map(m => results.judges.filter(j => j.marks[
 function sortedRows() {
   const rs = results.rows.slice();
   if ($('#resSort').value === 'score') rs.sort((a, b) => { const A = counts(a), B = counts(b); for (let i = 0; i < A.length; i++) if (A[i] !== B[i]) return B[i] - A[i]; return 0; });
-  else rs.sort((a, b) => { const A = enoRank(a.eno), B = enoRank(b.eno); return A[0] - B[0] || A[1] - B[1] || A[2] - B[2]; });
+  else rs.sort(byEno);
   return rs;
 }
 function renderResults() {
@@ -504,10 +517,10 @@ function renderResults() {
   const js = results.judges;
   const rs = sortedRows();
   $('#resOut').innerHTML = `<p class="muted">審査員 ${js.length}人・出場者 ${rs.length}人。マークの列は、各審査員が付けたマークです（空欄はまだ付けていない出場者）。</p>
-   <div class="tbl-wrap"><table class="num"><thead><tr><th>ナンバー</th><th>コンテスト</th><th>氏名</th><th>サロン</th>
+   <div class="tbl-wrap"><table class="num"><thead><tr><th>ナンバー</th><th>コンテスト</th><th>会場</th><th>氏名</th><th>サロン</th>
    ${js.map(j => `<th title="最終入力 ${esc((j.updatedAt || '').slice(0, 16).replace('T', ' '))}">${esc(j.name)}</th>`).join('')}
    ${MARKS.map(m => `<th>${m}<br>の数</th>`).join('')}</tr></thead><tbody>
-   ${rs.map(r => { const c = counts(r); return `<tr><td class="c">${esc(r.eno)}</td><td class="c">${esc(r.contest)}</td><td class="l">${esc(r.name)}</td><td class="l">${esc(r.salon)}</td>
+   ${rs.map(r => { const c = counts(r); return `<tr><td class="c">${esc(r.eno)}</td><td class="c">${esc(r.contest)}</td><td class="c">${esc(r.venue)}</td><td class="l">${esc(r.name)}</td><td class="l">${esc(r.salon)}</td>
      ${js.map(j => `<td class="c mk">${esc(j.marks[r.key] || '')}</td>`).join('')}${c.map(n => `<td>${n || ''}</td>`).join('')}</tr>`; }).join('')}
    </tbody></table></div>`;
   $('#mergeCard').hidden = js.length < 2;
@@ -518,8 +531,8 @@ $('#csvBtn').onclick = () => {
   if (!results || !results.contest) return;
   const js = results.judges;
   const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-  const lines = [['ナンバー', 'コンテスト', '氏名', 'サロン', ...js.map(j => j.name), ...MARKS.map(m => m + 'の数')].map(q).join(',')];
-  sortedRows().forEach(r => lines.push([r.eno, r.contest, r.name, r.salon, ...js.map(j => j.marks[r.key] || ''), ...counts(r)].map(q).join(',')));
+  const lines = [['ナンバー', 'コンテスト区分', '出場区分', '会場', '氏名', 'サロン', ...js.map(j => j.name), ...MARKS.map(m => m + 'の数')].map(q).join(',')];
+  sortedRows().forEach(r => lines.push([r.eno, r.contest, r.division, r.venue, r.name, r.salon, ...js.map(j => j.marks[r.key] || ''), ...counts(r)].map(q).join(',')));
   const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);

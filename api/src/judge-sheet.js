@@ -46,6 +46,12 @@ function normalizeEno(v) {
         .replace(/[ー－‐−―]/g, '-')
         .replace(/-0+(?=\d)/, '-');
 }
+// コンテスト区分：表記ゆれ（全角・半角、大文字・小文字）をそろえる。知らない値はそのまま返す
+function normalizeContest(v) {
+    const s = String(v == null ? '' : v).normalize('NFKC').trim();
+    const hit = CONTESTS.find(c => c[1].toLowerCase() === s.toLowerCase());
+    return hit ? hit[1] : s;
+}
 function parseEno(eno) {
     const m = String(eno || '').match(/^(プ|D|M)(\d+)-(\d+)$/);
     if (!m) return null;
@@ -84,8 +90,9 @@ function gradeText(v) {
 const isDate = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
 
 // ---------------------------------------------------- 入力（Excelの内容）の検証
-// input: { columns: [{ group, label, values? }], rows: [{ eno, dia, x: [値...] }] }
-// 返す値: { columns: [{ id, group, label, kind }], rows: [{ eno, dia, x: { id: 値 } }], errors: [], warnings: [] }
+// input: { columns: [{ group, label }], rows: [{ eno, dia, contest, division, venue, x: [値...] }] }
+//   eno（ナンバー）・contest（コンテスト区分）・division（出場区分）・venue（会場）はExcelの決まった列
+// 返す値: { columns: [{ id, group, label, kind }], rows: [{ eno, dia, contest, division, venue, x: { id: 値 } }], errors: [], warnings: [] }
 function normalizeInput(input) {
     const errors = [], warnings = [];
     const cols = Array.isArray(input && input.columns) ? input.columns.slice(0, LIMITS.cols) : [];
@@ -102,10 +109,13 @@ function normalizeInput(input) {
     rowsIn.slice(0, LIMITS.rows).forEach((r, i) => {
         const line = (r && r.line) || (i + 1);
         const dia = normalizeDia(r && r.dia);
-        const eno = normalizeEno(r && r.eno);
+        const eno = cellText(r && r.eno).slice(0, 40);   // ナンバーはExcelに書かれたとおりに表示する
         if (!dia) { errors.push(`${line}行目：ダイアナコードが空欄か、10桁を超えています。`); return; }
         if (!eno) { errors.push(`${line}行目：ナンバーが空欄です。`); return; }
-        if (!parseEno(eno)) warnings.push(`${line}行目：ナンバー「${eno}」が「プ40-3」の形になっていません。`);
+        // コンテスト区分：空欄ならナンバーの頭文字（プ・D・M）から決める
+        let contest = normalizeContest(r && r.contest).slice(0, 40);
+        if (!contest) { const info = parseEno(normalizeEno(eno)); contest = info ? info.contest : ''; }
+        else if (!CONTESTS.some(c => c[1] === contest)) warnings.push(`${line}行目：コンテスト区分「${contest}」は、プロコン・Dstyle・メンズのどれでもありません。`);
         if (seenDia.has(dia)) errors.push(`${line}行目：ダイアナコードが${seenDia.get(dia)}行目と同じです。`);
         if (seenEno.has(eno)) errors.push(`${line}行目：ナンバー「${eno}」が${seenEno.get(eno)}行目と同じです。`);
         seenDia.set(dia, line); seenEno.set(eno, line);
@@ -115,7 +125,11 @@ function normalizeInput(input) {
             const s = cellText(v).slice(0, LIMITS.text);
             if (s !== '') x[c.id] = s;
         });
-        rows.push({ eno, dia, x, line });
+        rows.push({
+            eno, dia, contest, x, line,
+            division: cellText(r && r.division).slice(0, 40),   // 出場区分（記録として持つだけで、審査員には出さない）
+            venue: cellText(r && r.venue).slice(0, 60)
+        });
     });
     columns.forEach(c => { c.kind = detectKind(rows.map(r => r.x[c.id])); });
     if (!rows.length && !errors.length) errors.push('出場者の行がありません。');
@@ -214,11 +228,11 @@ async function buildSheet(pool, schema, input, params) {
     const rows = norm.rows.map(r => {
         const c = db.cust.get(r.dia), l = db.lic.get(r.dia), m = db.mem.get(r.dia), b = db.bc.get(r.dia);
         const buy = db.purchases.get(r.dia) || { p: PRODUCTS.map(() => 0), total: 0 };
-        const info = parseEno(r.eno);
+        const info = parseEno(normalizeEno(r.eno));   // 「プ40-3」の形のときだけ、年代と年齢を見比べる
         const age = c ? ageAt(c.birth, params.contestDate) : null;
         const row = {
             key: rowKey(r.dia), dia: r.dia, eno: r.eno, line: r.line,
-            contest: info ? info.contest : '',
+            contest: r.contest, venue: r.venue, division: r.division,
             found: !!c,
             name: c ? ((c.last_name_kanji || '') + ' ' + (c.first_name_kanji || '')).trim() : '',
             age,
@@ -253,10 +267,10 @@ async function buildSheet(pool, schema, input, params) {
     };
 }
 
-// 審査員に渡す形（ダイアナコード・行番号・警告を除く）
+// 審査員に渡す形（ダイアナコード・行番号・警告・出場区分を除く）
 function toJudgeRows(rows) {
     return (rows || []).map(r => {
-        const { dia, line, warn, found, ...rest } = r;
+        const { dia, line, warn, found, division, ...rest } = r;
         return rest;
     });
 }
