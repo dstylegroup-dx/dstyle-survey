@@ -376,7 +376,9 @@ function parseSheet(ws) {
   // 決まった列（コンテスト区分・出場区分・会場）。ないときは -1
   const ic = head.findIndex(v => v === 'コンテスト区分' || v === 'コンテスト');
   const iv = head.indexOf('会場'), idv = head.indexOf('出場区分');
-  const fixed = [ie, id, ic, iv, idv];
+  // チャレンジャー（DBにないのでExcelで印を付ける。審査シートでは「チーフ/チャレンジャー」に入れる）
+  const ich = head.findIndex(v => v.includes('チャレンジャー'));
+  const fixed = [ie, id, ic, iv, idv, ich];
   const width = Math.max(...grid.slice(h).map(r => (r || []).length));
   const data = [];
   for (let i = h + 1; i < grid.length; i++) {
@@ -394,7 +396,7 @@ function parseSheet(ws) {
   const cell = (d, c) => c < 0 ? '' : String(d.r[c] ?? '').trim();
   const rows = data.map(d => ({
     line: d.line, eno: cell(d, ie), dia: norm(d.r[id]),
-    contest: cell(d, ic), venue: cell(d, iv), division: cell(d, idv),
+    contest: cell(d, ic), venue: cell(d, iv), division: cell(d, idv), challenger: cell(d, ich),
     x: other.map(c => String(d.r[c] ?? '').trim())
   }));
   if (ic < 0) warnings.push('「コンテスト区分」の列がないため、ナンバーの頭文字（プ・D・M）から決めます。');
@@ -461,13 +463,13 @@ function renderPreview() {
     : `<ul class="msgs"><li class="ok">全員の会員DBの値が見つかりました。</li></ul>`;
   $('#previewOut').innerHTML = `${warn}
    <div class="tbl-wrap" style="margin-top:10px"><table class="num"><thead><tr>
-     <th>ナンバー</th><th>コンテスト</th><th>出場区分</th><th>会場</th><th>氏名</th><th>年齢</th><th>サロン</th><th>BC</th><th>SM</th><th>PM</th><th>ER</th><th>チーフ</th><th>D資格</th><th>GPC</th>
+     <th>ナンバー</th><th>コンテスト</th><th>出場区分</th><th>会場</th><th>氏名</th><th>年齢</th><th>サロン</th><th>BC</th><th>SM</th><th>PM</th><th>ER</th><th>チーフ/<br>チャレンジャー</th><th>D資格</th><th>GPC</th>
      ${d.products.map(p => `<th>${esc(p)}</th>`).join('')}<th>購入合計<br>（千円）</th>
      ${d.columns.map(c => `<th>${c.group ? esc(c.group) + '<br>' : ''}${esc(c.label)}</th>`).join('')}
    </tr></thead><tbody>
    ${d.rows.map(r => `<tr class="${r.warn.length ? 'warn' : ''}" title="${esc(r.warn.join('、'))}">
      <td class="c">${esc(r.eno)}</td><td class="c">${esc(r.contest)}</td><td class="c">${esc(r.division)}</td><td class="c">${esc(r.venue)}</td><td class="l">${esc(r.name || '（見つかりません）')}</td><td>${r.age ?? '—'}</td><td class="l">${esc(r.salon)}</td>
-     <td>${r.bc}</td><td>${esc(r.sm)}</td><td>${esc(r.pm)}</td><td class="c">${flag(r.er)}</td><td class="c">${flag(r.chief)}</td><td class="c">${flag(r.dq)}</td><td class="c">${flag(r.gpc)}</td>
+     <td>${r.bc}</td><td>${esc(r.sm)}</td><td>${esc(r.pm)}</td><td class="c">${flag(r.er)}</td><td class="c">${[r.chief ? 'チーフ' : '', r.challenger ? 'チャレンジャー' : ''].filter(Boolean).join('・')}</td><td class="c">${flag(r.dq)}</td><td class="c">${flag(r.gpc)}</td>
      ${r.p.map(v => `<td>${yen(v)}</td>`).join('')}<td>${yen(r.total)}</td>
      ${d.columns.map(c => xcell(c, r.x[c.id])).join('')}</tr>`).join('')}
    </tbody></table></div>

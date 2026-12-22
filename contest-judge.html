@@ -208,6 +208,7 @@ function val(r,k){
   if(/^x\d+$/.test(k)) return (r.x||{})[k]??"";
   if(/^p\d+$/.test(k)) return sen((r.p||[])[+k.slice(1)]);
   if(k==="total") return sen(r.total);
+  if(k==="cc") return !!(r.chief||r.challenger);   // チーフ（DB）かチャレンジャー（Excel）のどちらか
   return r[k];
 }
 
@@ -231,7 +232,7 @@ function buildCols(){
   const cls=["grp-camp","grp-act"];
   TCOLS=[
     {g:"基本",cls:"",cols:[["age","年齢"],["salon","所属サロン","left"]]},
-    {g:STAGE_GROUP,cls:"grp-stage",cols:[["bc","BC\n総回数"],["sm","SM\nステージ"],["pm","PM\nステージ"],["er","エクセ\nレント\nローズ","flag"],["chief","チーフ","flag"],["dq","D資格","flag"],["gpc","GPC","flag2"],...stage.map(ex)]},
+    {g:STAGE_GROUP,cls:"grp-stage",cols:[["bc","BC\n総回数"],["sm","SM\nステージ"],["pm","PM\nステージ"],["er","エクセ\nレント\nローズ","flag"],["cc","チーフ/\nチャレ\nンジャー","flag"],["dq","D資格","flag"],["gpc","GPC","flag2"],...stage.map(ex)]},
     ...groups.map((g,i)=>({g:g.g,cls:cls[i%2],cols:g.cols})),
     {g:`${periodLabel()} 商品購入金額（千円・税抜）`,cls:"grp-buy",cols:[...products.map((p,i)=>["p"+i,split(p)]),...buy.map(ex),["total","合計"]]},
     ...(plain.length?[{g:"",cls:"",cols:plain.map(ex)}]:[])
@@ -323,7 +324,7 @@ function openDetail(i){
    <div class="nav"><button id="prev"${i<=0?" disabled":""}>前の出場者</button><button id="next"${i>=list.length-1?" disabled":""}>次の出場者</button></div>
    <section class="sec" style="--c:var(--rose)"><h3>ステージ・資格</h3><dl class="facts">
      ${fact("BC総回数",r.bc,"回")}${fact("SMステージ",r.sm)}${fact("PMステージ",r.pm)}
-     ${flag("エクセレントローズ",r.er)}${flag("チーフ",r.chief)}${flag("D資格",r.dq)}<div><dt>GPC</dt><dd>${yes(r.gpc)?"○":"ー"}</dd></div>
+     ${flag("エクセレントローズ",r.er)}<div><dt>チーフ/チャレンジャー</dt><dd>${[r.chief?"チーフ":"",r.challenger?"チャレンジャー":""].filter(Boolean).join("・")||"—"}</dd></div>${flag("D資格",r.dq)}<div><dt>GPC</dt><dd>${yes(r.gpc)?"○":"ー"}</dd></div>
      ${columns.filter(c=>c.group===STAGE_GROUP).map(exFact).join("")}</dl></section>
    ${groups.map((g,k)=>`<section class="sec" style="--c:${gc[k%2]}"><h3>${esc(g.g)}</h3><dl class="facts">${g.cols.map(exFact).join("")}</dl></section>`).join("")}
    <section class="sec" style="--c:var(--green)"><h3>${esc(periodLabel())} 商品購入金額（千円・税抜）</h3><div class="bars num">

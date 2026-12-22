@@ -31,6 +31,9 @@ const DISCOUNT_MID = /値引|ｸｰﾎﾟﾝ|継続特典/;
 
 const CONTESTS = [['プ', 'プロコン'], ['D', 'Dstyle'], ['M', 'メンズ']];
 const FLAG_WORDS = ['○', '◯', '〇', '●', '✓', '✔', 'あり', '有', '×', '✕', '-', 'ー', '－', 'なし', '無'];
+const NO_WORDS = ['×', '✕', '-', 'ー', '－', '0', 'なし', '無'];
+// ○などの印：空欄と「×」「なし」などのほかは「あり」とみなす
+const isYes = v => { const s = String(v == null ? '' : v).normalize('NFKC').trim(); return !!s && !NO_WORDS.includes(s); };
 const LIMITS = { rows: 1000, cols: 60, text: 1000 };
 
 // ---------------------------------------------------- 正規化
@@ -91,7 +94,7 @@ const isDate = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
 
 // ---------------------------------------------------- 入力（Excelの内容）の検証
 // input: { columns: [{ group, label }], rows: [{ eno, dia, contest, division, venue, x: [値...] }] }
-//   eno（ナンバー）・contest（コンテスト区分）・division（出場区分）・venue（会場）はExcelの決まった列
+//   eno（ナンバー）・contest（コンテスト区分）・division（出場区分）・venue（会場）・challenger（チャレンジャー）はExcelの決まった列
 // 返す値: { columns: [{ id, group, label, kind }], rows: [{ eno, dia, contest, division, venue, x: { id: 値 } }], errors: [], warnings: [] }
 function normalizeInput(input) {
     const errors = [], warnings = [];
@@ -128,7 +131,8 @@ function normalizeInput(input) {
         rows.push({
             eno, dia, contest, x, line,
             division: cellText(r && r.division).slice(0, 40),   // 出場区分（記録として持つだけで、審査員には出さない）
-            venue: cellText(r && r.venue).slice(0, 60)
+            venue: cellText(r && r.venue).slice(0, 60),
+            challenger: isYes(r && r.challenger)   // チャレンジャーはDBにないので、Excelで印を付けてもらう
         });
     });
     columns.forEach(c => { c.kind = detectKind(rows.map(r => r.x[c.id])); });
@@ -242,7 +246,9 @@ async function buildSheet(pool, schema, input, params) {
             sm: l ? gradeText(l.sm) : '',
             pm: l ? gradeText(l.pm) : '',
             er: !!(l && String(l.er).trim() === '001'),
-            chief: !!(l && String(l.typ).trim() === '004'),   // 会員区分 004＝チーフ（チャレンジャーはDBにないのでExcelで入力）
+            // チーフ/チャレンジャー：DBのチーフ（会員区分 004）か、Excelのチャレンジャーのどちらかなら○
+            chief: !!(l && String(l.typ).trim() === '004'),
+            challenger: !!r.challenger,
             dq: !!(l && String(l.dq).trim() === '001'),
             gpc: !!(m && String(m.gp_club_type || '').trim() === '001'),
             p: buy.p,

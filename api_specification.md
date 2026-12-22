@@ -490,7 +490,7 @@ x-admin-token: {TOKEN}
 | `GET /api/judge-admin/results?contestId=` | 社員 | 審査員ごとのマーク |
 | `POST /api/judge-admin/merge` | 社員 | `{ contestId, from: [キー], to: キー }` 審査員の名前を1つにまとめる |
 
-Excelの決まった列は「ダイアナコード」「コンテスト区分」「出場区分」「会場」「ナンバー」です。ナンバーは書かれたとおりに表示し、出場区分は記録として持つだけで審査員には返しません。
+Excelの決まった列は「ダイアナコード」「コンテスト区分」「出場区分」「会場」「ナンバー」「チャレンジャー」です。ナンバーは書かれたとおりに表示し、出場区分は記録として持つだけで審査員には返しません。審査シートの「チーフ/チャレンジャー」は、DBのチーフ（license.MEMBER_TYP = 004）かExcelのチャレンジャーのどちらかに当たれば○です。
 
 Cosmos DB にはパーティションキー `tenant = "judge"` で、`judge_contest`（大会と表の行）、`judge_current`（公開中の大会）、`judge_mark`（大会×審査員×出場者のマーク）を保存します。
 

@@ -3537,7 +3537,7 @@ function judgeInputOf(contest) {
     return {
         contestDate: contest.contestDate, periodFrom: contest.periodFrom, periodTo: contest.periodTo,
         columns: cols.map(c => ({ group: c.group, label: c.label })),
-        rows: (contest.rows || []).map(r => ({ line: r.line, eno: r.eno, dia: r.dia, contest: r.contest, division: r.division, venue: r.venue,
+        rows: (contest.rows || []).map(r => ({ line: r.line, eno: r.eno, dia: r.dia, contest: r.contest, division: r.division, venue: r.venue, challenger: r.challenger ? '○' : '',
                                                x: cols.map(c => (r.x || {})[c.id]) }))
     };
 }
