@@ -2746,7 +2746,7 @@ if (process.env.PG_HOST) {
 // POST /api/diana-member
 // body: { sldsslcd, dia_cd, b_day, contestGroupId }
 // ----------------------------------------------------
-const { applyBodyDate, bodyDateFrom } = require('../ideal-values');
+const { ageOn, applyBodyDate, bodyDateFrom } = require('../ideal-values');
 
 // 採寸の基準日（3/31）。この日までの体型と、この日時点の年齢の理想値で比べる
 // アワードの応募は毎年 1/1〜4/4 で、3/31までの体型で応募する。年ごとの設定は要らない
@@ -2827,7 +2827,7 @@ app.http('diana-member', {
                     salon_code, diana_code,
                     last_name_kanji, first_name_kanji,
                     last_name_kana, first_name_kana,
-                    birth_date, registration_date,
+                    birth_date, birth_date::text AS birth_ymd, registration_date,
                     gender,
                     transfer_delete_flag
                 FROM ${schema}.customer_master
@@ -2930,6 +2930,18 @@ app.http('diana-member', {
                 return Math.round((parseFloat(latest) - parseFloat(first)) * 10) / 10;
             };
 
+            // 年齢・ボディチェックの回数と最終日も、基準日を適用したときは基準日時点のものにする
+            let age = cust.birth_date ? Math.floor((new Date() - new Date(cust.birth_date)) / (1000 * 60 * 60 * 24 * 365.25)) : null;
+            let bodyCheckCount = totalBodyCheck || member?.body_check_count || null;
+            let lastBodyCheckDate = member?.last_body_check_date || null;
+            if (based.asOf) {
+                if (cust.birth_ymd) age = ageOn(cust.birth_ymd, based.asOf);
+                if (totalBodyCheck > 0) {
+                    bodyCheckCount = based.rows.length;
+                    lastBodyCheckDate = latestCheck?.check_ymd || null;
+                }
+            }
+
             const responseBody = {
                     // 顧客情報（customer_masterから取得）
                     salon_code:        cust.salon_code,
@@ -2940,11 +2952,11 @@ app.http('diana-member', {
                     b_day:             cust.birth_date,
                     gender:            cust.gender === '000' ? '女性' : cust.gender === '001' ? '男性' : null,
                     diana_years:       dianaYears,
-                    age:               cust.birth_date ? Math.floor((new Date() - new Date(cust.birth_date)) / (1000 * 60 * 60 * 24 * 365.25)) : null,
+                    age:               age,
                     registration_date: member?.member_registration_date || cust.registration_date,
                     // member_tblから取得（body_check_countは集計が最新BCを含まない場合があるため実レコード数を優先）
-                    total_body_check:  totalBodyCheck || member?.body_check_count || null,
-                    last_body_check_date: member?.last_body_check_date || null,
+                    total_body_check:  bodyCheckCount,
+                    last_body_check_date: lastBodyCheckDate,
                     first_diagnosis_date: member?.first_diagnosis_date || null,
                     gp_club_type:      member?.gp_club_type || null,
                     gp_club_generation: member?.gp_club_generation || null,

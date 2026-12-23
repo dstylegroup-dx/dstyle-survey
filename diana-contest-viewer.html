@@ -2059,11 +2059,14 @@ const MEASURE_CSV_COLUMNS = [
   ['理想 腹囲(男性)(cm)',   m => m.ideal_waist],
   ['理想 ミドルヒップ(cm)', m => m.ideal_mid_hip],
   ['理想 ヒップ(cm)',       m => m.ideal_hip],
+  ['理想 太もも左(cm)',     m => m.ideal_thigh_l],
+  ['理想 太もも右(cm)',     m => m.ideal_thigh_r],
   ['理想 ふくらはぎ左(cm)', m => m.ideal_calf_l],
   ['理想 ふくらはぎ右(cm)', m => m.ideal_calf_r],
   ['理想 アーム左(cm)',     m => m.ideal_arm_l],
   ['理想 アーム右(cm)',     m => m.ideal_arm_r],
   ['理想 体脂肪率(%)',      m => m.ideal_fat],
+  ['理想値の基準',          m => m.first_check_date ? bodyDateNote(m) : ''],
 ];
 
 // CSVセルのエスケープ

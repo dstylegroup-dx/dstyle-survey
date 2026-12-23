@@ -48,7 +48,7 @@ function bodyDateFrom(start) {
 //   asOf   ：基準日を適用したときだけ入る
 //   warning：理想値を基準日時点に直せず、いまの年齢の理想値のままのときに入る
 function applyBodyDate(rows, bodyDate, today = todayJst()) {
-    if (!bodyDate || today <= bodyDate || rows.length === 0) return { rows, asOf: null, age: null, warning: null };
+    if (!bodyDate || today <= bodyDate) return { rows, asOf: null, age: null, warning: null };
 
     const kept = rows.filter(r => r.check_ymd && r.check_ymd <= bodyDate);
     if (kept.length === 0) return { rows: kept, asOf: bodyDate, age: null, warning: null };
