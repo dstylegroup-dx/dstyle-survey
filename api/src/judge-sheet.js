@@ -157,7 +157,7 @@ function normalizeInput(input) {
 async function fetchMemberData(pool, schema, codes, params) {
     const S = schema || 'public';
     const list = [...new Set(codes)];
-    const [cust, lic, mem, bc, orders] = await Promise.all([
+    const [cust, lic, mem, bc, orders, refs] = await Promise.all([
         // salon_name：会員マスタのサロンコードから引いたサロン名（ボディチェックの記録がない人のサロン名に使う）
         pool.query(`SELECT c.diana_code AS dia, c.last_name_kanji, c.first_name_kanji, c.birth_date::text AS birth, s.sln_nm AS salon_name
                     FROM ${S}.customer_master c
@@ -174,11 +174,30 @@ async function fetchMemberData(pool, schema, codes, params) {
                            quantity, unit_price, amount, major_category_name AS major, middle_category_name AS mid
                     FROM l2_tableau.orders_history
                     WHERE buyer_diana_cd = ANY($1::text[]) AND sales_recorded_date BETWEEN $2::date AND $3::date`,
+                   [list, params.periodFrom, params.periodTo]),
+        // 活動実績：出場者が紹介し、期間内に新しく登録した人の数（紹介）と、そのうち期間内に買った人の数（購入）
+        //   紹介者は個人リスト（individual_list_info）から。個人リストに載っていない人は、ボディチェックの紹介者から
+        //   （ボディチェックは索引 idx_body_check_diana_date_ref（ダイアナコード・チェック日 DESC・紹介者）だけで引ける形にしている）
+        pool.query(`WITH reg AS (
+                        SELECT diana_code AS dia FROM ${S}.customer_master
+                        WHERE registration_date BETWEEN $2::date AND $3::date),
+                    r AS (
+                        SELECT reg.dia, COALESCE(NULLIF(TRIM(i.referrer), ''),
+                               (SELECT NULLIF(TRIM(b."紹介者"), '') FROM ${S}.body_check b
+                                WHERE b."ダイアナコード" = reg.dia AND COALESCE(TRIM(b."紹介者"), '') <> ''
+                                ORDER BY b."チェック日" DESC LIMIT 1)) AS ref
+                        FROM reg LEFT JOIN ${S}.individual_list_info i ON i.diana_code = reg.dia)
+                    SELECT r.ref AS dia, COUNT(*)::int AS ref_cnt,
+                           COUNT(*) FILTER (WHERE EXISTS (
+                               SELECT 1 FROM l2_tableau.orders_history o
+                               WHERE o.buyer_diana_cd = r.dia AND o.sales_recorded_date BETWEEN $2::date AND $3::date))::int AS buy_cnt
+                    FROM r WHERE r.ref = ANY($1::text[])
+                    GROUP BY r.ref`,
                    [list, params.periodFrom, params.periodTo])
     ]);
     const by = (rows) => { const m = new Map(); rows.forEach(r => m.set(String(r.dia).trim(), r)); return m; };
     return {
-        cust: by(cust.rows), lic: by(lic.rows), mem: by(mem.rows), bc: by(bc.rows),
+        cust: by(cust.rows), lic: by(lic.rows), mem: by(mem.rows), bc: by(bc.rows), refs: by(refs.rows),
         purchases: sumPurchases(orders.rows)
     };
 }
@@ -248,7 +267,7 @@ async function buildSheet(pool, schema, input, params) {
     const db = await fetchMemberData(pool, schema, norm.rows.map(r => r.dia), params);
     const warnings = norm.warnings.slice();
     const rows = norm.rows.map(r => {
-        const c = db.cust.get(r.dia), l = db.lic.get(r.dia), m = db.mem.get(r.dia), b = db.bc.get(r.dia);
+        const c = db.cust.get(r.dia), l = db.lic.get(r.dia), m = db.mem.get(r.dia), b = db.bc.get(r.dia), a = db.refs.get(r.dia);
         const buy = db.purchases.get(r.dia) || { p: PRODUCTS.map(() => 0), total: 0 };
         const info = parseEno(normalizeEno(r.eno));   // 「プ40-3」の形のときだけ、年代と年齢を見比べる
         const age = c ? ageAt(c.birth, params.contestDate) : null;
@@ -269,6 +288,8 @@ async function buildSheet(pool, schema, input, params) {
             challenger: !!r.challenger,
             dq: !!(l && String(l.dq).trim() === '001'),
             gpc: !!(m && String(m.gp_club_type || '').trim() === '001'),
+            ref: a ? a.ref_cnt : 0,   // 活動実績 紹介（人）
+            buy: a ? a.buy_cnt : 0,   // 活動実績 購入（人）
             p: buy.p,
             total: buy.total,
             x: r.x,

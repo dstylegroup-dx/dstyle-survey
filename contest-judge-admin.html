@@ -463,17 +463,17 @@ function renderPreview() {
     : `<ul class="msgs"><li class="ok">全員の会員DBの値が見つかりました。</li></ul>`;
   $('#previewOut').innerHTML = `${warn}
    <div class="tbl-wrap" style="margin-top:10px"><table class="num"><thead><tr>
-     <th>ナンバー</th><th>コンテスト</th><th>出場区分</th><th>会場</th><th>氏名</th><th>年齢</th><th>サロン</th><th>BC</th><th>SM</th><th>PM</th><th>ER</th><th>チーフ/<br>チャレンジャー</th><th>D資格</th><th>GPC</th>
+     <th>ナンバー</th><th>コンテスト</th><th>出場区分</th><th>会場</th><th>氏名</th><th>年齢</th><th>サロン</th><th>BC</th><th>SM</th><th>PM</th><th>ER</th><th>チーフ/<br>チャレンジャー</th><th>D資格</th><th>GPC</th><th>紹介<br>（人）</th><th>購入<br>（人）</th>
      ${d.products.map(p => `<th>${esc(p)}</th>`).join('')}<th>購入合計<br>（千円）</th>
      ${d.columns.map(c => `<th>${c.group ? esc(c.group) + '<br>' : ''}${esc(c.label)}</th>`).join('')}
    </tr></thead><tbody>
    ${d.rows.map(r => `<tr class="${r.warn.length ? 'warn' : ''}" title="${esc(r.warn.join('、'))}">
      <td class="c">${esc(r.eno)}</td><td class="c">${esc(r.contest)}</td><td class="c">${esc(r.division)}</td><td class="c">${esc(r.venue)}</td><td class="l">${esc(r.name || '（見つかりません）')}</td><td>${r.age ?? '—'}</td><td class="l">${esc(r.salon)}</td>
-     <td>${r.bc}</td><td>${esc(r.sm)}</td><td>${esc(r.pm)}</td><td class="c">${flag(r.er)}</td><td class="c">${[r.chief ? 'チーフ' : '', r.challenger ? 'チャレンジャー' : ''].filter(Boolean).join('・')}</td><td class="c">${flag(r.dq)}</td><td class="c">${flag(r.gpc)}</td>
+     <td>${r.bc}</td><td>${esc(r.sm)}</td><td>${esc(r.pm)}</td><td class="c">${flag(r.er)}</td><td class="c">${[r.chief ? 'チーフ' : '', r.challenger ? 'チャレンジャー' : ''].filter(Boolean).join('・')}</td><td class="c">${flag(r.dq)}</td><td class="c">${flag(r.gpc)}</td><td>${r.ref ?? ''}</td><td>${r.buy ?? ''}</td>
      ${r.p.map(v => `<td>${yen(v)}</td>`).join('')}<td>${yen(r.total)}</td>
      ${d.columns.map(c => xcell(c, r.x[c.id])).join('')}</tr>`).join('')}
    </tbody></table></div>
-   <p class="muted">購入金額は千円単位・税抜です。商品ごとの金額は値引き前、購入合計は値引き後の金額です。</p>`;
+   <p class="muted">購入金額は千円単位・税抜です。商品ごとの金額は値引き前、購入合計は値引き後の金額です。紹介は、出場者が紹介して期間内に新しく登録した人の数、購入はそのうち期間内に買った人の数です。</p>`;
 }
 
 // ============================================================ 3. 公開する

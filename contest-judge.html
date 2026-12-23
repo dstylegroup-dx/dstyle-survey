@@ -187,6 +187,7 @@ const LS_SESSION = 'judge.session.v1', LS_NAME = 'judge.name.v1', LS_PENDING = '
 const MARKS=["✿","◎","○","●","△"];
 const CONTESTS=["プロコン","Dstyle","メンズ"];
 const STAGE_GROUP="ステージ・資格";
+const ACT_GROUP="活動・動員";      // 紹介・購入はDBから。動員などはExcelのこのグループの列
 const isBuyGroup=g=>/商品購入金額/.test(g||"");
 
 let session=null;          // { token, name, exp }
@@ -219,14 +220,16 @@ function periodLabel(){
   const d=s=>s?s.slice(0,4)+"/"+String(+s.slice(5,7)):"";
   return `${d(f)}〜${d(t)} `;
 }
+const actYear=()=>periodLabel().trim().replace(/年$/,"");
 const split=p=>p.length>6?p.slice(0,Math.ceil(p.length/2))+"\n"+p.slice(Math.ceil(p.length/2)):p;
 function buildCols(){
   const ex=c=>[c.id,c.label,c.kind==="flag"?"flag":c.kind==="text"?"left":""];
   const stage=columns.filter(c=>c.group===STAGE_GROUP);
   const buy=columns.filter(c=>isBuyGroup(c.group));
+  const act=columns.filter(c=>c.group===ACT_GROUP);
   const plain=columns.filter(c=>!c.group);
   const groups=[];
-  columns.filter(c=>c.group&&c.group!==STAGE_GROUP&&!isBuyGroup(c.group)).forEach(c=>{
+  columns.filter(c=>c.group&&c.group!==STAGE_GROUP&&c.group!==ACT_GROUP&&!isBuyGroup(c.group)).forEach(c=>{
     let g=groups.find(x=>x.g===c.group); if(!g){g={g:c.group,cols:[]};groups.push(g)} g.cols.push(ex(c));
   });
   const cls=["grp-camp","grp-act"];
@@ -234,6 +237,7 @@ function buildCols(){
     {g:"基本",cls:"",cols:[["age","年齢"],["salon","所属サロン","left"]]},
     {g:STAGE_GROUP,cls:"grp-stage",cols:[["bc","BC\n総回数"],["sm","SM\nステージ"],["pm","PM\nステージ"],["er","エクセ\nレント\nローズ","flag"],["cc","チーフ/\nチャレ\nンジャー","flag"],["dq","D資格","flag"],["gpc","GPC","flag2"],...stage.map(ex)]},
     ...groups.map((g,i)=>({g:g.g,cls:cls[i%2],cols:g.cols})),
+    {g:ACT_GROUP,cls:"grp-act",cols:[["ref",actYear()+"活動\n紹介"],["buy",actYear()+"活動\n購入"],...act.map(ex)]},
     {g:`${periodLabel()} 商品購入金額（千円・税抜）`,cls:"grp-buy",cols:[...products.map((p,i)=>["p"+i,split(p)]),...buy.map(ex),["total","合計"]]},
     ...(plain.length?[{g:"",cls:"",cols:plain.map(ex)}]:[])
   ];
@@ -264,7 +268,7 @@ function filterOptions(){
   $("#venue").hidden=!vs.length;
   $("#venue").innerHTML=`<option value="">すべての会場</option>`+vs.map(x=>`<option${x===cv?" selected":""}>${esc(x)}</option>`).join("");
   $("#fContest").innerHTML=`<option value="">すべてのコンテスト</option>`+[...new Set([...CONTESTS,...rows.map(r=>r.contest).filter(Boolean)])].map(x=>`<option${x===cc?" selected":""}>${esc(x)}</option>`).join("");
-  const opts=[["contest","サロン・コンテスト順"],["eno","ナンバー順"],["venue","会場順"],["no","取り込んだ順"],["mark","審査順（✿→△）"],["total","購入合計が多い順"],["bc","BC総回数が多い順"],
+  const opts=[["contest","サロン・コンテスト順"],["eno","ナンバー順"],["venue","会場順"],["no","取り込んだ順"],["mark","審査順（✿→△）"],["total","購入合計が多い順"],["bc","BC総回数が多い順"],["ref","活動実績（紹介）が多い順"],["buy","活動実績（購入）が多い順"],
     ...columns.filter(c=>c.kind==="num").map(c=>[c.id,`${c.label}が多い順`])];
   $("#sort").innerHTML=opts.map(([v,l])=>`<option value="${v}"${v===sortKey?" selected":""}>${esc(l)}</option>`).join("");
 }
@@ -313,7 +317,7 @@ function openDetail(i){
   const fact=(l,v,u="")=>`<div><dt>${esc(l)}</dt><dd class="num">${fmt(v)}${num(v)!=null&&u?`<small style="font-weight:500;color:var(--muted)"> ${u}</small>`:""}</dd></div>`;
   const flag=(l,v)=>`<div><dt>${esc(l)}</dt><dd>${yes(v)?(v===true||["○","◯","〇","●"].includes(String(v).trim())?"あり":esc(v)):"—"}</dd></div>`;
   const exFact=c=>c.kind==="flag"?flag(c.label,r.x[c.id]):c.kind==="num"?fact(c.label,r.x[c.id]):`<div><dt>${esc(c.label)}</dt><dd style="font-weight:500;font-size:.95rem">${esc(r.x[c.id]||"—")}</dd></div>`;
-  const groups=[];columns.filter(c=>c.group&&c.group!==STAGE_GROUP&&!isBuyGroup(c.group)).forEach(c=>{let g=groups.find(x=>x.g===c.group);if(!g){g={g:c.group,cols:[]};groups.push(g)}g.cols.push(c)});
+  const groups=[];columns.filter(c=>c.group&&c.group!==STAGE_GROUP&&c.group!==ACT_GROUP&&!isBuyGroup(c.group)).forEach(c=>{let g=groups.find(x=>x.g===c.group);if(!g){g={g:c.group,cols:[]};groups.push(g)}g.cols.push(c)});
   const gc=["var(--gold)","var(--blue)"];
   const plain=columns.filter(c=>!c.group);
   $("#sheet").innerHTML=`
@@ -327,6 +331,9 @@ function openDetail(i){
      ${flag("エクセレントローズ",r.er)}<div><dt>チーフ/チャレンジャー</dt><dd>${[r.chief?"チーフ":"",r.challenger?"チャレンジャー":""].filter(Boolean).join("・")||"—"}</dd></div>${flag("D資格",r.dq)}<div><dt>GPC</dt><dd>${yes(r.gpc)?"○":"ー"}</dd></div>
      ${columns.filter(c=>c.group===STAGE_GROUP).map(exFact).join("")}</dl></section>
    ${groups.map((g,k)=>`<section class="sec" style="--c:${gc[k%2]}"><h3>${esc(g.g)}</h3><dl class="facts">${g.cols.map(exFact).join("")}</dl></section>`).join("")}
+   <section class="sec" style="--c:var(--blue)"><h3>活動・動員</h3><dl class="facts">
+     ${fact(actYear()+"年 活動実績 紹介",r.ref,"人")}${fact(actYear()+"年 活動実績 購入",r.buy,"人")}
+     ${columns.filter(c=>c.group===ACT_GROUP).map(exFact).join("")}</dl></section>
    <section class="sec" style="--c:var(--green)"><h3>${esc(periodLabel())} 商品購入金額（千円・税抜）</h3><div class="bars num">
      ${vals.map(([p,v])=>`<div class="row${v?"":" zero"}"><span>${esc(p)}</span><span class="track"><span class="fill" style="width:${v/mx*100}%"></span></span><span class="v">${v?v.toLocaleString("ja-JP"):"—"}</span></div>`).join("")}
      </div><div class="total"><span>合計（他商品含む）</span><b class="num">${fmt(sen(r.total))} 千円</b></div></section>
