@@ -964,7 +964,7 @@ async function enrichWithMeasure() {
         const res = await fetch(BASE_URL + '/api/diana-member', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-admin-token': adminToken || '' },
-          body: JSON.stringify({ salon_code: salonCode, dia_cd: dianaCode, b_day: bday }),
+          body: JSON.stringify({ salon_code: salonCode, dia_cd: dianaCode, b_day: bday, contestGroupId: currentContest ? currentContest.groupId : null }),
           signal: controller.signal
         });
         clearTimeout(timeoutId);
@@ -1507,7 +1507,7 @@ async function fetchMeasureData(idx) {
       const res = await fetch(BASE_URL + '/api/diana-member', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-admin-token': adminToken || '' },
-        body: JSON.stringify({ salon_code: salonCode, dia_cd: dianaCode, b_day: bday }),
+        body: JSON.stringify({ salon_code: salonCode, dia_cd: dianaCode, b_day: bday, contestGroupId: currentContest ? currentContest.groupId : null }),
         signal: controller.signal
       });
       clearTimeout(timeoutId);
@@ -1628,6 +1628,7 @@ async function renderModal() {
         </tbody>
       </table>
     </div>
+    ${bodyDateNote(m) ? `<div style='font-size:12px;margin-top:8px;color:${m.ideal_unadjusted ? '#c62828' : '#888'};'>${esc(bodyDateNote(m))}</div>` : ''}
   ` : '<div style="padding:20px 16px;">' + (dbConnected
       ? '<div style="display:flex;align-items:center;gap:10px;background:#fff3e0;border:1.5px solid #ffb74d;border-radius:10px;padding:14px 18px;">'  +
           '<span style="font-size:24px;">⚠️</span>' +
@@ -1713,6 +1714,15 @@ async function renderModal() {
     </div>
     ${galleryHtml}
   `;
+}
+
+// 採寸の基準日（3/31など）を過ぎたあとの表に付ける説明
+function bodyDateNote(m) {
+  if (!m || !m.body_date) return '';
+  const d = fmtDate(m.body_date);
+  return m.ideal_unadjusted
+    ? `⚠️ 理想値を${d}時点の年齢に直せませんでした。理想値は現在の年齢のものです。`
+    : `${d}までの採寸と、${d}時点の年齢（${m.body_date_age}歳）の理想値で比べています。`;
 }
 
 // 採寸テーブルの行を性別に応じて組み立てる
@@ -2254,7 +2264,7 @@ async function printDetail() {
       <thead><tr><th>項目</th><th>理想値</th><th>初回<br>${esc(fmtDate(m.first_check_date))}</th><th>現在<br>${esc(fmtDate(m.latest_check_date))}</th><th>理想値との差</th></tr></thead>
       <tbody>
         ${mrows(m)}
-      </tbody></table>`;
+      </tbody></table>${bodyDateNote(m) ? `<p style="font-size:11px;margin-top:4px;">${esc(bodyDateNote(m))}</p>` : ''}`;
   }
 
   const title = (currentContest ? currentContest.title + '　' : '') + name;

@@ -2743,8 +2743,16 @@ if (process.env.PG_HOST) {
 // ----------------------------------------------------
 // 👗 【Diana採寸データ取得】PostgreSQL連携
 // POST /api/diana-member
-// body: { sldsslcd, dia_cd, b_day }
+// body: { sldsslcd, dia_cd, b_day, contestGroupId }
 // ----------------------------------------------------
+const { applyBodyDate } = require('../ideal-values');
+
+// 採寸の基準日（コンテストのグループID → 日付）
+// この日までの体型と、この日時点の年齢の理想値で比べる。無いコンテストは最新の記録のまま
+const CONTEST_BODY_DATE = {
+    'contest_msy3c813orzq3v': '2027-03-31'   // 2027ダイアナゴールデンプロポーションアワード（応募締切は 4/4）
+};
+
 app.http('diana-member', {
     methods: ['POST'],
     authLevel: 'anonymous',
@@ -2762,7 +2770,8 @@ app.http('diana-member', {
             }
 
             const body = await request.json().catch(() => ({}));
-            const { salon_code, sldsslcd, dia_cd, b_day } = body;
+            const { salon_code, sldsslcd, dia_cd, b_day, contestGroupId } = body;
+            const bodyDate = CONTEST_BODY_DATE[String(contestGroupId || '')] || null;
             const salonCode = salon_code || sldsslcd; // 旧パラメータ名(sldsslcd)も後方互換で受付
 
             if (!dia_cd) {
@@ -2773,7 +2782,7 @@ app.http('diana-member', {
 
             // 同じ応募者の照会が繰り返されるため、結果を10分キャッシュする
             // （閲覧ページは全応募者を自動照合するので、閲覧者が増えるほど効果が大きい）
-            const pgCacheKey = 'member:' + String(dia_cd).trim() + '|' + String(salonCode || '').trim();
+            const pgCacheKey = 'member:' + String(dia_cd).trim() + '|' + String(salonCode || '').trim() + '|' + (bodyDate || '');
             const cachedBody = _cache.get(pgCacheKey);
             if (cachedBody && cachedBody.expires > Date.now()) {
                 return { status: 200, headers: SECURITY_HEADERS, jsonBody: cachedBody.value };
@@ -2863,7 +2872,9 @@ app.http('diana-member', {
                     "理想値_ウエスト", "理想値_ミドルヒップ", "理想値_ヒップ",
                     "理想値_太もも左", "理想値_太もも右",
                     "理想値_ふくらはぎ左", "理想値_ふくらはぎ右",
-                    "理想値_アーム左", "理想値_アーム右", "理想値_体脂肪率"
+                    "理想値_アーム左", "理想値_アーム右", "理想値_体脂肪率",
+                    "理想値KEY性別"::text AS "理想値KEY性別", "理想値KEY年齢", "理想値KEY身長",
+                    "チェック日"::text AS check_ymd, "生年月日"::text AS birth_ymd
                 FROM ${schema}.body_check
                 WHERE "ダイアナコード"::text = $1
                 ORDER BY "チェック日" ASC
@@ -2872,11 +2883,14 @@ app.http('diana-member', {
             const bodyCheckResult = await pool.query(bodyCheckQuery, [String(cust.diana_code)]);
             context.log(`[diana-member] body_checkクエリ完了: ${Date.now() - t0}ms 件数=${bodyCheckResult.rows.length}`);
             const totalBodyCheck = bodyCheckResult.rows.length;
-            const firstCheck = bodyCheckResult.rows[0] || null;       // 初回
-            const latestCheck = bodyCheckResult.rows[totalBodyCheck - 1] || null; // 現在（最新）
+            // 基準日のあるコンテストは、基準日を過ぎたら基準日までの記録と基準日時点の理想値にする
+            const based = applyBodyDate(bodyCheckResult.rows, bodyDate);
+            if (based.warning) context.log(`[diana-member] 理想値を基準日時点に直せません: ${based.warning}`);
+            const firstCheck = based.rows[0] || null;       // 初回
+            const latestCheck = based.rows[based.rows.length - 1] || null; // 現在（最新）
 
             // サロン名（body_checkから取得）
-            const salonName = latestCheck?.['サロン名'] || firstCheck?.['サロン名'] || null;
+            const salonName = bodyCheckResult.rows[totalBodyCheck - 1]?.['サロン名'] || firstCheck?.['サロン名'] || null;
 
             // ③ ダイアナ歴（member_tbl.registration_date = 実際の入会日 から計算）
             // customer_master.registration_date はデータ移行日等で不正確なため member_tbl を優先
@@ -2969,6 +2983,10 @@ app.http('diana-member', {
                     diff_fat:          calcDiff('体脂肪率'),
                     diff_bmi:          calcDiff('BMI'),
                     diff_pi:           calcDiff('PI'),
+                    // 採寸の基準日（適用したときだけ）・そのときの年齢・理想値を直せなかったか
+                    body_date:         based.asOf,
+                    body_date_age:     based.age,
+                    ideal_unadjusted:  !!based.warning,
                     // 理想値（最新チェックから取得）
                     ideal_weight:      latestCheck?.['理想値_体重'] || null,
                     ideal_top_bust:    latestCheck?.['理想値_トップバスト'] || null,
