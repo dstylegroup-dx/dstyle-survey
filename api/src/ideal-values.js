@@ -36,6 +36,12 @@ function todayJst() {
     return new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
+// 基準日：起点の日（応募の開始日など）以降、最初に来る3/31
+function bodyDateFrom(start) {
+    const year = Number(start.slice(0, 4));
+    return (start.slice(5) <= '03-31' ? year : year + 1) + '-03-31';
+}
+
 // rows    : body_check の全記録（チェック日の古い順）。check_ymd / birth_ymd は 'YYYY-MM-DD'
 // bodyDate: 基準日。未設定、または基準日を過ぎていなければ何も変えない
 // 戻り値  : { rows, asOf, age, warning }
@@ -71,4 +77,4 @@ function toNumber(v) {
     return v === null || v === undefined || v === '' ? null : Number(v);
 }
 
-module.exports = { IDEAL_ITEMS, ageOn, lookupIdeal, applyBodyDate };
+module.exports = { IDEAL_ITEMS, ageOn, lookupIdeal, bodyDateFrom, applyBodyDate };

@@ -330,6 +330,7 @@ app.http('period', {
                 const id = surveyId ? 'period_survey_' + surveyId : 'period_' + tenant;
                 const pk = surveyId ? 'survey_period' : tenant;
                 await container.items.upsert({ id, tenant: pk, startDate: startDate || null, endDate: endDate || null, updatedAt: new Date().toISOString() });
+                clearCache('bodydate:');   // 採寸の基準日は開始日から決まる
                 return { status: 200, headers: SECURITY_HEADERS, jsonBody: { status: 'ok', startDate, endDate } };
             }
         } catch (e) {
@@ -2745,13 +2746,32 @@ if (process.env.PG_HOST) {
 // POST /api/diana-member
 // body: { sldsslcd, dia_cd, b_day, contestGroupId }
 // ----------------------------------------------------
-const { applyBodyDate } = require('../ideal-values');
+const { applyBodyDate, bodyDateFrom } = require('../ideal-values');
 
-// 採寸の基準日（コンテストのグループID → 日付）
-// この日までの体型と、この日時点の年齢の理想値で比べる。無いコンテストは最新の記録のまま
-const CONTEST_BODY_DATE = {
-    'contest_msy3c813orzq3v': '2027-03-31'   // 2027ダイアナゴールデンプロポーションアワード（応募締切は 4/4）
-};
+// 採寸の基準日（3/31）。この日までの体型と、この日時点の年齢の理想値で比べる
+// アワードの応募は毎年 1/1〜4/4 で、3/31までの体型で応募する。年ごとの設定は要らない
+//   起点の日：受付期間の開始日。未設定なら、フォームを作った日（いちばん早いもの）
+//   基準日  ：起点の日以降、最初に来る3/31
+// メンバー用とチーフ用がそろったコンテストだけが対象（次年度エントリー用フォームなどは null）
+async function getContestBodyDate(groupId) {
+    if (!groupId) return null;
+    return cached('bodydate:' + groupId, 5 * 60 * 1000, async () => {
+        const container = await getContainer();
+        const { resources } = await container.items.query({
+            query: "SELECT c.id, c.createdAt, c.contestRole, c.questions FROM c WHERE c.tenant = @tenant AND c.docType = 'survey_definition' AND c.isContest = true AND c.contestGroupId = @gid AND (NOT IS_DEFINED(c.isDeleted) OR c.isDeleted = false)",
+            parameters: [{ name: '@tenant', value: CHIEF_TENANT_KEY }, { name: '@gid', value: groupId }]
+        }).fetchAll();
+        const roles = resources.map(surveyRole);
+        if (!roles.includes('member') || !roles.includes('chief')) return null;
+
+        const periods = await Promise.all(resources.map(s => container.item('period_survey_' + s.id, 'survey_period').read()));
+        const starts = periods.map(r => r.resource && r.resource.startDate).filter(Boolean).sort();
+        if (starts.length > 0) return bodyDateFrom(starts[starts.length - 1]);
+
+        const created = resources.map(s => s.createdAt).filter(Boolean).sort()[0];
+        return created ? bodyDateFrom(new Date(+new Date(created) + 9 * 60 * 60 * 1000).toISOString().slice(0, 10)) : null;
+    });
+}
 
 app.http('diana-member', {
     methods: ['POST'],
@@ -2771,7 +2791,7 @@ app.http('diana-member', {
 
             const body = await request.json().catch(() => ({}));
             const { salon_code, sldsslcd, dia_cd, b_day, contestGroupId } = body;
-            const bodyDate = CONTEST_BODY_DATE[String(contestGroupId || '')] || null;
+            const bodyDate = await getContestBodyDate(String(contestGroupId || ''));
             const salonCode = salon_code || sldsslcd; // 旧パラメータ名(sldsslcd)も後方互換で受付
 
             if (!dia_cd) {
