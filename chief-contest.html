@@ -414,18 +414,33 @@ async function buildInstance(mode) {
   await msalInstance.initialize();
 }
 
+// チーフは毎回ID・パスワードの入力画面を出す。
+// サロンAIチャットボットと認証が共通のため、指定しないとそちらのアカウントで自動ログインされる
+function loginRequest(mode) {
+  const req = { scopes: modeConfig(mode).scopes };
+  if (mode === 'chief') req.prompt = 'login';
+  return req;
+}
+// 前回のアカウントが残っていると、入力画面のIDに自動で入ってしまうため消す
+function clearChiefAccountCache() {
+  Object.keys(sessionStorage).forEach(function(k) {
+    if (k.indexOf(CHIEF_CLIENT_ID) >= 0 || k.indexOf(CHIEF_TENANT_ID) >= 0) sessionStorage.removeItem(k);
+  });
+}
+
 async function startLogin(mode) {
   sessionStorage.setItem('loginMode', mode);
   sessionStorage.removeItem('apiToken');
   setLoadingText('ログイン画面に移動しています...');
   showLoading();
   try {
+    if (mode === 'chief') clearChiefAccountCache();
     await buildInstance(mode);
-    await msalInstance.loginRedirect({ scopes: modeConfig(mode).scopes });
+    await msalInstance.loginRedirect(loginRequest(mode));
   } catch (e) {
     if (isInteractionInProgress(e)) {
       clearMsalInteractionState();
-      try { await msalInstance.loginRedirect({ scopes: modeConfig(mode).scopes }); return; }
+      try { await msalInstance.loginRedirect(loginRequest(mode)); return; }
       catch (e2) { await handleAuthFailure(e2, mode); return; }
     }
     await handleAuthFailure(e, mode);
