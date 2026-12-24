@@ -28,6 +28,11 @@
     .login-title { font-size: 19px; font-weight: bold; line-height: 1.5; }
     .login-sub { font-size: 12px; opacity: .8; margin-top: 10px; }
     .login-body { padding: 30px 32px 26px; }
+    .chief-label { display: block; font-size: 13px; font-weight: bold; color: #6a5563; margin-bottom: 7px; }
+    .chief-code { display: block; width: 100%; box-sizing: border-box; padding: 13px 15px; margin-bottom: 14px;
+      border: 1.5px solid #dccbd7; border-radius: 10px; font-size: 18px; letter-spacing: .08em; font-family: inherit; color: #333; }
+    .chief-code:focus { outline: none; border-color: #7B4F6E; }
+    .chief-code::placeholder { color: #ccc; }
     .btn-chief { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%;
       padding: 17px 20px; border: none; border-radius: 10px; background: #7B4F6E; color: #fff;
       font-size: 16px; font-weight: bold; cursor: pointer; font-family: inherit; }
@@ -203,9 +208,12 @@
       <div class="login-sub">サロン別の応募状況をご確認いただけます</div>
     </div>
     <div class="login-body">
-      <button class="btn-chief" id="chiefBtn" onclick="startLogin('chief')"><span>👑</span> チーフとしてログイン</button>
+      <form onsubmit="submitChiefLogin(event)" novalidate>
+        <label class="chief-label" for="chiefCode">サロンコード（5桁）</label>
+        <input type="text" class="chief-code" id="chiefCode" inputmode="numeric" autocomplete="off" placeholder="00000">
+        <button type="submit" class="btn-chief" id="chiefBtn"><span>👑</span> チーフとしてログイン</button>
+      </form>
       <div class="hint-box">
-        <div><span class="k">ID</span>サロンコード（5桁）</div>
         <div><span class="k">パスワード</span>サロンAIチャットボットと同じパスワード</div>
       </div>
       <div class="login-error" id="loginError"></div>
@@ -414,12 +422,29 @@ async function buildInstance(mode) {
   await msalInstance.initialize();
 }
 
-// チーフは毎回ID・パスワードの入力画面を出す。
+// チーフは毎回パスワードの入力画面を出す。
 // サロンAIチャットボットと認証が共通のため、指定しないとそちらのアカウントで自動ログインされる
-function loginRequest(mode) {
+// サロンコードを渡すと、サインイン画面はID入力を飛ばしてパスワード入力から始まる
+function loginRequest(mode, salonCode) {
   const req = { scopes: modeConfig(mode).scopes };
-  if (mode === 'chief') req.prompt = 'login';
+  if (mode === 'chief') {
+    req.prompt = 'login';
+    if (salonCode) req.loginHint = salonCode;
+  }
   return req;
+}
+function submitChiefLogin(ev) {
+  ev.preventDefault();
+  const input = document.getElementById('chiefCode');
+  // 全角で入力された数字も受け付ける
+  const code = input.value.normalize('NFKC').trim();
+  if (!/^\d{5}$/.test(code)) {
+    showLoginError('サロンコードを5桁の数字で入力してください。');
+    input.focus();
+    return;
+  }
+  document.getElementById('loginError').style.display = 'none';
+  startLogin('chief', code);
 }
 // 前回のアカウントが残っていると、入力画面のIDに自動で入ってしまうため消す
 function clearChiefAccountCache() {
@@ -428,7 +453,7 @@ function clearChiefAccountCache() {
   });
 }
 
-async function startLogin(mode) {
+async function startLogin(mode, salonCode) {
   sessionStorage.setItem('loginMode', mode);
   sessionStorage.removeItem('apiToken');
   setLoadingText('ログイン画面に移動しています...');
@@ -436,11 +461,11 @@ async function startLogin(mode) {
   try {
     if (mode === 'chief') clearChiefAccountCache();
     await buildInstance(mode);
-    await msalInstance.loginRedirect(loginRequest(mode));
+    await msalInstance.loginRedirect(loginRequest(mode, salonCode));
   } catch (e) {
     if (isInteractionInProgress(e)) {
       clearMsalInteractionState();
-      try { await msalInstance.loginRedirect(loginRequest(mode)); return; }
+      try { await msalInstance.loginRedirect(loginRequest(mode, salonCode)); return; }
       catch (e2) { await handleAuthFailure(e2, mode); return; }
     }
     await handleAuthFailure(e, mode);
